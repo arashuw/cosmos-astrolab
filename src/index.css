@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Vazirmatn', system-ui, -apple-system, sans-serif;
+    background-color: #010308;
+    color: #ffffff;
+    overflow: hidden;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .font-scifi {
+    font-family: 'Orbitron', 'Vazirmatn', sans-serif;
+    letter-spacing: 0.12em;
+  }
+}
+
+/* برش زاویه‌دار اختصاصی پنل‌ها و دکمه‌های سفینه (Sci-Fi Chamfered Cut) */
+.sci-fi-cut {
+  clip-path: polygon(
+    10px 0%,
+    100% 0%,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    0% 100%,
+    0% 10px
+  );
+}
+
+/* استایل دکمه‌های تعاملی با افکت موج نوری و درخشش */
+.cosmic-btn {
+  position: relative;
+  overflow: hidden;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  backdrop-filter: blur(12px);
+}
+
+.cosmic-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.22),
+    transparent
+  );
+  transform: skewX(-25deg);
+  transition: left 0.55s ease;
+  pointer-events: none;
+}
+
+.cosmic-btn:hover::before {
+  left: 160%;
+}
+
+.cosmic-btn:hover {
+  transform: translateY(-1.5px);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+}
+
+.cosmic-btn:active {
+  transform: scale(0.96);
+}
+
+/* اسکرول‌بار اختصاصی پنل‌های علمی */
+.cosmic-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.cosmic-scroll::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.cosmic-scroll::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.45);
+  border-radius: 9999px;
+}
+
+.cosmic-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.8);
+}
+/* جلوگیری از رفرش کشیدنی (Pull-to-refresh) و زوم لمسی روی بوم سه‌بعدی */
+html, body, #root {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* مخفی کردن اسکرول‌بار برای نوارهای اسکرول افقی در موبایل */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
