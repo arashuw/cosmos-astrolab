@@ -141,14 +141,15 @@ export const TheoriesGalleryModal: React.FC<TheoriesGalleryModalProps> = ({
 
           <button
             onClick={onClose}
-            className="cosmic-btn p-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white cursor-pointer shrink-0"
+            className="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 text-slate-300 hover:text-white hover:border-amber-400 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+            title="بستن"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* لیست کارت‌های نظریه‌ها: در موبایل Flex عمودی بدون فشردگی و در دسکتاپ Grid سه‌ستونه */}
-        <div className="mt-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden cosmic-scroll flex flex-col md:grid md:grid-cols-2 lg:grid-cols-3 md:auto-rows-max gap-4 pl-0.5 pb-4">
+        {/* در موبایل block ساده با فاصله عمودی تا هرگز ارتفاع کارت‌ها فشرده نشود */}
+        <div className="mt-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden cosmic-scroll block md:grid md:grid-cols-2 lg:grid-cols-3 gap-4 space-y-4 md:space-y-0 pl-0.5 pb-4">
           {theories.map((theory) => {
             const isCurrent = activeEvent === theory.id;
             return (
@@ -158,22 +159,20 @@ export const TheoriesGalleryModal: React.FC<TheoriesGalleryModalProps> = ({
                   onSelectTheory(theory);
                   onClose();
                 }}
-                className={`sci-fi-cut group shrink-0 flex flex-col justify-between bg-slate-900/85 border transition-all cursor-pointer ${
+                className={`sci-fi-cut group w-full flex flex-col justify-between bg-slate-900/85 border transition-all cursor-pointer ${
                   isCurrent
                     ? 'border-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.4)]'
                     : 'border-slate-800 hover:border-amber-400/70 hover:-translate-y-1 hover:shadow-[0_10px_30px_rgba(245,158,11,0.18)]'
                 }`}
               >
-                <div className="flex flex-col">
-                  {/* تصویرسازی اختصاصی */}
-                  <div className="relative border-b border-slate-800 shrink-0">
+                <div>
+                  <div className="relative border-b border-slate-800">
                     <TheoryVisualArtwork id={theory.id} />
                     <span className="absolute top-2.5 right-2.5 px-2 py-0.5 text-[10px] font-bold rounded bg-slate-950/85 backdrop-blur-md text-amber-300 border border-amber-500/40">
                       {theory.tag}
                     </span>
                   </div>
 
-                  {/* عنوان و خلاصه کامل */}
                   <div className="p-3.5 sm:p-4">
                     <div className="text-[10px] font-mono text-slate-400">{theory.en}</div>
                     <h3 className="text-sm sm:text-base font-bold text-white mt-0.5 group-hover:text-amber-300 transition-colors">
@@ -185,8 +184,7 @@ export const TheoriesGalleryModal: React.FC<TheoriesGalleryModalProps> = ({
                   </div>
                 </div>
 
-                {/* دکمه پایین کارت */}
-                <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-1 shrink-0">
+                <div className="px-3.5 sm:px-4 pb-3.5 sm:pb-4 pt-1">
                   <div className="w-full py-2 px-3 rounded-lg bg-gradient-to-r from-amber-500/20 to-orange-500/15 border border-amber-500/40 group-hover:bg-amber-500/30 group-hover:border-amber-400 text-amber-200 text-xs font-bold flex items-center justify-center gap-2 transition-all">
                     <Play className="w-3.5 h-3.5 fill-amber-300 text-amber-300 shrink-0" />
                     <span>اجرای شبیه‌سازی سه‌بعدی</span>

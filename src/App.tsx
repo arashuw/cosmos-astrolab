@@ -54,13 +54,35 @@ function createGlowSprite(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas);
 }
 
-function createPlanetTexture(item: CelestialItem, wavelength: WavelengthMode, isMobile: boolean): THREE.CanvasTexture {
-  const w = isMobile ? 256 : 512;
-  const h = isMobile ? 128 : 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
+interface PlanetMaps {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+}
+
+function createPlanetMaterialMaps(item: CelestialItem, wavelength: WavelengthMode, isMobile: boolean): PlanetMaps {
+  const w = isMobile ? 384 : 768;
+  const h = isMobile ? 192 : 384;
+
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = w;
+  colorCanvas.height = h;
+  const ctx = colorCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = w;
+  bumpCanvas.height = h;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = w;
+  roughCanvas.height = h;
+  const rCtx = roughCanvas.getContext('2d')!;
+
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, w, h);
+  rCtx.fillStyle = '#c8c8c8';
+  rCtx.fillRect(0, 0, w, h);
 
   if (wavelength === 'infrared') {
     const grad = ctx.createLinearGradient(0, 0, w, h);
@@ -69,74 +91,209 @@ function createPlanetTexture(item: CelestialItem, wavelength: WavelengthMode, is
     grad.addColorStop(1, '#fef08a');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 65; i++) {
       ctx.fillStyle = 'rgba(254, 240, 138, 0.25)';
       ctx.beginPath();
-      ctx.arc(Math.random() * w, Math.random() * h, 6 + Math.random() * 16, 0, Math.PI * 2);
+      ctx.arc(Math.random() * w, Math.random() * h, 4 + Math.random() * 18, 0, Math.PI * 2);
       ctx.fill();
     }
-    return new THREE.CanvasTexture(canvas);
+    return {
+      map: new THREE.CanvasTexture(colorCanvas),
+      bumpMap: new THREE.CanvasTexture(bumpCanvas),
+      roughnessMap: new THREE.CanvasTexture(roughCanvas),
+    };
   }
 
   if (wavelength === 'xray') {
     ctx.fillStyle = '#090d16';
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 110; i++) {
       ctx.fillStyle = i % 2 === 0 ? 'rgba(168, 85, 247, 0.45)' : 'rgba(56, 189, 248, 0.5)';
       ctx.beginPath();
       ctx.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 12, 0, Math.PI * 2);
       ctx.fill();
     }
-    return new THREE.CanvasTexture(canvas);
+    return {
+      map: new THREE.CanvasTexture(colorCanvas),
+      bumpMap: new THREE.CanvasTexture(bumpCanvas),
+      roughnessMap: new THREE.CanvasTexture(roughCanvas),
+    };
   }
 
-  ctx.fillStyle = item.color;
-  ctx.fillRect(0, 0, w, h);
-
-  if (item.category === 'deep_space' || item.hasDysonSphere) {
-    const grad = ctx.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, w / 2);
+  if (item.id === 'sun' || item.category === 'deep_space' || item.hasDysonSphere) {
+    const grad = ctx.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, w / 1.8);
     grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.5, item.color);
-    grad.addColorStop(1, '#000000');
+    grad.addColorStop(0.45, item.color);
+    grad.addColorStop(1, '#7c2d12');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 240; i++) {
+      const rx = Math.random() * w;
+      const ry = Math.random() * h;
+      const rr = 2 + Math.random() * 10;
+      ctx.fillStyle = i % 5 === 0 ? 'rgba(124, 45, 18, 0.38)' : 'rgba(254, 249, 195, 0.28)';
+      ctx.beginPath();
+      ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (item.id === 'earth' || item.id === 'trappist1e' || item.id === 'kepler22b' || item.id === 'toi700d') {
-    ctx.fillStyle = item.id === 'kepler22b' ? '#0369a1' : '#072b4d';
+    const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
+    oceanGrad.addColorStop(0, '#0c4a6e');
+    oceanGrad.addColorStop(0.5, item.id === 'kepler22b' ? '#0284c7' : '#0369a1');
+    oceanGrad.addColorStop(1, '#0c4a6e');
+    ctx.fillStyle = oceanGrad;
     ctx.fillRect(0, 0, w, h);
+
+    rCtx.fillStyle = '#484848';
+    rCtx.fillRect(0, 0, w, h);
+
     if (item.id !== 'kepler22b') {
-      ctx.fillStyle = item.id === 'trappist1e' ? '#15803d' : '#1e6b38';
-      for (let i = 0; i < 32; i++) {
+      for (let i = 0; i < 42; i++) {
+        const cx = Math.random() * w;
+        const cy = h * 0.16 + Math.random() * (h * 0.68);
+        const rad = w * 0.02 + Math.random() * (w * 0.055);
+
+        ctx.fillStyle = item.id === 'trappist1e' ? '#166534' : i % 3 === 0 ? '#a16207' : '#15803d';
         ctx.beginPath();
-        ctx.arc(Math.random() * w, (h * 0.15) + Math.random() * (h * 0.7), (w * 0.025) + Math.random() * (w * 0.05), 0, Math.PI * 2);
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+
+        bCtx.fillStyle = '#b8b8b8';
+        bCtx.beginPath();
+        bCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+        bCtx.fill();
+
+        rCtx.fillStyle = '#e5e5e5';
+        rCtx.beginPath();
+        rCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+        rCtx.fill();
+      }
+    }
+
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+    ctx.fillRect(0, 0, w, h * 0.08);
+    ctx.fillRect(0, h * 0.92, w, h * 0.08);
+
+    for (let i = 0; i < 85; i++) {
+      const y = h * 0.1 + Math.random() * (h * 0.8);
+      const x = Math.random() * w;
+      const cw = w * 0.06 + Math.random() * (w * 0.14);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, cw, 2.2 + Math.random() * 2, (Math.random() - 0.5) * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (['jupiter', 'saturn', 'uranus', 'neptune', 'wasp12b'].includes(item.id)) {
+    ctx.fillStyle = item.color;
+    ctx.fillRect(0, 0, w, h);
+
+    const bandCount = 26;
+    const bandH = h / bandCount;
+    for (let b = 0; b < bandCount; b++) {
+      const y = b * bandH;
+      ctx.fillStyle =
+        b % 3 === 0
+          ? 'rgba(255, 255, 255, 0.22)'
+          : b % 3 === 1
+          ? 'rgba(15, 23, 42, 0.24)'
+          : 'rgba(251, 191, 36, 0.15)';
+      ctx.fillRect(0, y, w, bandH + 1);
+
+      bCtx.fillStyle = b % 2 === 0 ? '#969696' : '#6e6e6e';
+      bCtx.fillRect(0, y, w, bandH);
+
+      for (let k = 0; k < 14; k++) {
+        const wx = (k / 14) * w + Math.random() * 18;
+        ctx.beginPath();
+        ctx.ellipse(wx, y, 14, bandH * 0.45, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    for (let i = 0; i < 40; i++) ctx.fillRect(Math.random() * w, Math.random() * h, w * 0.07, 2);
-  } else if (['jupiter', 'saturn', 'uranus', 'neptune', 'wasp12b'].includes(item.id)) {
-    const step = Math.max(8, Math.floor(h / 18));
-    for (let y = 0; y < h; y += step) {
-      ctx.fillStyle = (y / step) % 2 === 0 ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.22)';
-      ctx.fillRect(0, y, w, step);
-    }
-  } else if (item.id === 'europa' || item.id === 'enceladus') {
-    ctx.strokeStyle = item.id === 'europa' ? 'rgba(185, 28, 28, 0.45)' : 'rgba(56, 189, 248, 0.5)';
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 28; i++) {
+
+    if (item.id === 'jupiter') {
+      ctx.fillStyle = 'rgba(194, 65, 12, 0.85)';
       ctx.beginPath();
-      ctx.moveTo(Math.random() * w, Math.random() * h);
-      ctx.lineTo(Math.random() * w, Math.random() * h);
+      ctx.ellipse(w * 0.62, h * 0.62, w * 0.055, h * 0.065, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(254, 215, 170, 0.6)';
+      ctx.lineWidth = 2;
       ctx.stroke();
     }
-  } else {
-    for (let i = 0; i < 65; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.24)' : 'rgba(255,255,255,0.15)';
+  } else if (item.id === 'europa' || item.id === 'enceladus') {
+    ctx.fillStyle = item.color;
+    ctx.fillRect(0, 0, w, h);
+    rCtx.fillStyle = '#606060';
+    rCtx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 55; i++) {
+      const x1 = Math.random() * w;
+      const y1 = Math.random() * h;
+      const x2 = x1 + (Math.random() - 0.5) * (w * 0.45);
+      const y2 = y1 + (Math.random() - 0.5) * (h * 0.45);
+
+      ctx.strokeStyle = item.id === 'europa' ? 'rgba(153, 27, 27, 0.52)' : 'rgba(56, 189, 248, 0.58)';
+      ctx.lineWidth = 1.2 + Math.random() * 1.4;
       ctx.beginPath();
-      ctx.arc(Math.random() * w, Math.random() * h, 3 + Math.random() * (w * 0.025), 0, Math.PI * 2);
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      bCtx.strokeStyle = '#383838';
+      bCtx.lineWidth = 2;
+      bCtx.beginPath();
+      bCtx.moveTo(x1, y1);
+      bCtx.lineTo(x2, y2);
+      bCtx.stroke();
+    }
+  } else {
+    ctx.fillStyle = item.color;
+    ctx.fillRect(0, 0, w, h);
+
+    for (let i = 0; i < 180; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(0, 0, 0, 0.14)' : 'rgba(255, 255, 255, 0.1)';
+      ctx.beginPath();
+      ctx.arc(Math.random() * w, Math.random() * h, 4 + Math.random() * 18, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    const craterCount = item.id === 'venus' ? 20 : 85;
+    for (let i = 0; i < craterCount; i++) {
+      const cx = Math.random() * w;
+      const cy = Math.random() * h;
+      const cr = 2.5 + Math.random() * (w * 0.022);
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      bCtx.fillStyle = '#303030';
+      bCtx.beginPath();
+      bCtx.arc(cx, cy, cr * 0.85, 0, Math.PI * 2);
+      bCtx.fill();
+
+      bCtx.strokeStyle = '#dcdcdc';
+      bCtx.lineWidth = 1.8;
+      bCtx.stroke();
+    }
+
+    if (item.id === 'mars') {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.fillRect(0, 0, w, h * 0.06);
+      ctx.fillRect(0, h * 0.94, w, h * 0.06);
+    }
   }
-  return new THREE.CanvasTexture(canvas);
+
+  return {
+    map: new THREE.CanvasTexture(colorCanvas),
+    bumpMap: new THREE.CanvasTexture(bumpCanvas),
+    roughnessMap: new THREE.CanvasTexture(roughCanvas),
+  };
 }
 
 function getEpistemicBadge(item: CelestialItem) {
@@ -174,6 +331,78 @@ function getTheoryAccuracyBadge(id: ActiveEventType) {
   };
 }
 
+function MilkyWayIntroGalaxy({ active, isMobile }: { active: boolean; isMobile: boolean }) {
+  const groupRef = useRef<THREE.Group>(null);
+  const sprite = useMemo(() => createGlowSprite(), []);
+
+  useEffect(() => () => sprite.dispose(), [sprite]);
+
+  const { positions, colors } = useMemo(() => {
+    const count = isMobile ? 3500 : 8000;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const coreColor = new THREE.Color('#fef08a');
+    const midColor = new THREE.Color('#38bdf8');
+    const outerColor = new THREE.Color('#c084fc');
+    const arms = 4;
+
+    for (let i = 0; i < count; i++) {
+      const r = Math.pow(Math.random(), 1.5) * 95;
+      const spinAngle = r * 0.085;
+      const armAngle = ((i % arms) / arms) * Math.PI * 2;
+      const spread = (Math.random() - 0.5) * (2.5 + r * 0.14);
+
+      positions[i * 3] = Math.cos(armAngle + spinAngle) * r + spread;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * Math.max(0.8, 7 - r * 0.06);
+      positions[i * 3 + 2] = Math.sin(armAngle + spinAngle) * r + spread;
+
+      const ratio = Math.min(1, r / 85);
+      const mixed = ratio < 0.4
+        ? coreColor.clone().lerp(midColor, ratio / 0.4)
+        : midColor.clone().lerp(outerColor, (ratio - 0.4) / 0.6);
+
+      colors[i * 3] = mixed.r;
+      colors[i * 3 + 1] = mixed.g;
+      colors[i * 3 + 2] = mixed.b;
+    }
+    return { positions, colors };
+  }, [isMobile]);
+
+  useFrame((_, delta) => {
+    if (!active || !groupRef.current) return;
+    groupRef.current.rotation.y += delta * 0.16;
+  });
+
+  if (!active) return null;
+
+  return (
+    <group ref={groupRef} position={[160, 85, -160]} rotation={[0.55, 0.25, -0.35]}>
+      <points>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+          <bufferAttribute attach="attributes-color" args={[colors, 3]} />
+        </bufferGeometry>
+        <pointsMaterial
+          size={1.6}
+          map={sprite}
+          vertexColors
+          transparent
+          opacity={0.92}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </points>
+      <mesh>
+        <sphereGeometry args={[7, 24, 24]} />
+        <meshBasicMaterial color="#fef9c3" />
+      </mesh>
+      <sprite scale={[38, 38, 1]}>
+        <spriteMaterial map={sprite} color="#fbbf24" transparent opacity={0.75} blending={THREE.AdditiveBlending} />
+      </sprite>
+    </group>
+  );
+}
+
 function HyperspaceWarpStreaks({ active, isMobile }: { active: boolean; isMobile: boolean }) {
   const pointsRef = useRef<THREE.Points>(null);
   const sprite = useMemo(() => createGlowSprite(), []);
@@ -181,19 +410,19 @@ function HyperspaceWarpStreaks({ active, isMobile }: { active: boolean; isMobile
   useEffect(() => () => sprite.dispose(), [sprite]);
 
   const positions = useMemo(() => {
-    const count = isMobile ? 1000 : 2400;
+    const count = isMobile ? 1200 : 2800;
     const arr = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      arr[i * 3] = (Math.random() - 0.5) * 420;
-      arr[i * 3 + 1] = (Math.random() - 0.5) * 260;
-      arr[i * 3 + 2] = (Math.random() - 0.5) * 420;
+      arr[i * 3] = (Math.random() - 0.5) * 480;
+      arr[i * 3 + 1] = (Math.random() - 0.5) * 320;
+      arr[i * 3 + 2] = (Math.random() - 0.5) * 480;
     }
     return arr;
   }, [isMobile]);
 
   useFrame((_, delta) => {
     if (!active || !pointsRef.current) return;
-    pointsRef.current.rotation.z += delta * 0.25;
+    pointsRef.current.rotation.z += delta * 0.35;
   });
 
   if (!active) return null;
@@ -204,7 +433,7 @@ function HyperspaceWarpStreaks({ active, isMobile }: { active: boolean; isMobile
         <bufferAttribute attach="attributes-position" args={[positions, 3]} />
       </bufferGeometry>
       <pointsMaterial
-        size={1.35}
+        size={1.45}
         map={sprite}
         color="#7dd3fc"
         transparent
@@ -243,7 +472,15 @@ function SpacetimeGrid({ visible, isMobile }: { visible: boolean; isMobile: bool
   );
 }
 
-function RandomComet({ triggerKey, onCometPass }: { triggerKey: number; onCometPass: (meteor: MeteorItem) => void }) {
+function RandomComet({
+  triggerKey,
+  isEntering,
+  onCometPass
+}: {
+  triggerKey: number;
+  isEntering: boolean;
+  onCometPass: (meteor: MeteorItem) => void;
+}) {
   const groupRef = useRef<THREE.Group>(null);
   const progress = useRef(0);
   const active = useRef(false);
@@ -277,6 +514,7 @@ function RandomComet({ triggerKey, onCometPass }: { triggerKey: number; onCometP
     progress.current = 0;
     active.current = true;
     onCometPass(chosen);
+    return chosen;
   };
 
   useEffect(() => {
@@ -284,15 +522,31 @@ function RandomComet({ triggerKey, onCometPass }: { triggerKey: number; onCometP
   }, [triggerKey]);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      if (!active.current) launchComet();
-    }, 20000);
-    return () => clearInterval(timer);
-  }, []);
+    if (isEntering) return;
+
+    let timeoutId: ReturnType<typeof setTimeout>;
+    const scheduleNextComet = (lastRarity: MeteorRarity = 'common') => {
+      const baseDelay =
+        lastRarity === 'legendary' ? 40000 : lastRarity === 'rare' ? 35000 : 30000;
+      const jitter = Math.floor(Math.random() * 5000);
+
+      timeoutId = setTimeout(() => {
+        if (!active.current) {
+          const spawned = launchComet();
+          scheduleNextComet(spawned.rarity);
+        } else {
+          scheduleNextComet(lastRarity);
+        }
+      }, baseDelay + jitter);
+    };
+
+    scheduleNextComet('common');
+    return () => clearTimeout(timeoutId);
+  }, [isEntering]);
 
   useFrame((_, delta) => {
     if (!active.current || !groupRef.current) return;
-    const speedMult = currentMeteor.rarity === 'legendary' ? 0.36 : 0.27;
+    const speedMult = currentMeteor.rarity === 'legendary' ? 0.34 : 0.25;
     progress.current += delta * speedMult;
     if (progress.current >= 1) {
       active.current = false;
@@ -1016,8 +1270,12 @@ function CelestialNode({
   const dysonRef = useRef<THREE.Group>(null);
   const [hovered, setHovered] = useState(false);
 
-  const texture = useMemo(() => createPlanetTexture(item, wavelength, isMobile), [item, wavelength, isMobile]);
-  useEffect(() => () => texture.dispose(), [texture]);
+  const maps = useMemo(() => createPlanetMaterialMaps(item, wavelength, isMobile), [item, wavelength, isMobile]);
+  useEffect(() => () => {
+    maps.map.dispose();
+    maps.bumpMap.dispose();
+    maps.roughnessMap.dispose();
+  }, [maps]);
 
   const layers = useMemo(() => getInternalLayers(item), [item]);
   const isCutawayActive = isSelected && coreCutaway && item.id !== 'voyager1' && !item.isWormhole;
@@ -1107,7 +1365,7 @@ function CelestialNode({
             <meshStandardMaterial color="#020617" metalness={1} roughness={0.05} />
           ) : isSelfLuminous ? (
             <meshBasicMaterial
-              map={texture}
+              map={maps.map}
               color={item.id === 'voyager1' ? '#34d399' : '#ffffff'}
               transparent={isCutawayActive}
               opacity={isCutawayActive ? 0.16 : 1}
@@ -1116,9 +1374,12 @@ function CelestialNode({
             />
           ) : (
             <meshStandardMaterial
-              map={texture}
-              roughness={0.6}
-              metalness={0.05}
+              map={maps.map}
+              bumpMap={maps.bumpMap}
+              bumpScale={item.category === 'solar' && ['jupiter', 'saturn', 'uranus', 'neptune'].includes(item.id) ? 0.04 : 0.14}
+              roughnessMap={maps.roughnessMap}
+              roughness={0.85}
+              metalness={0.08}
               transparent={isCutawayActive}
               opacity={isCutawayActive ? 0.18 : 1}
               wireframe={isCutawayActive}
@@ -1254,14 +1515,12 @@ function CameraRig({
   positionsRef,
   isEntering,
   isMobile,
-  onEntryProgress,
   onEntryFinish
 }: {
   selected: CelestialItem | null;
   positionsRef: React.MutableRefObject<Record<string, THREE.Vector3>>;
   isEntering: boolean;
   isMobile: boolean;
-  onEntryProgress: (pct: number) => void;
   onEntryFinish: () => void;
 }) {
   const controls = useRef<any>(null);
@@ -1274,18 +1533,20 @@ function CameraRig({
 
   const entryCurve = useMemo(() => {
     return new THREE.CatmullRomCurve3([
-      new THREE.Vector3(240, 125, -240),
-      new THREE.Vector3(145, 72, -120),
-      new THREE.Vector3(55, 42, -25),
+      new THREE.Vector3(270, 155, -270),
+      new THREE.Vector3(195, 108, -185),
+      new THREE.Vector3(95, 55, -65),
+      new THREE.Vector3(32, 34, 15),
       defaultCamPos
     ]);
   }, [defaultCamPos]);
 
   const targetCurve = useMemo(() => {
     return new THREE.CatmullRomCurve3([
-      new THREE.Vector3(110, 35, -85),
-      new THREE.Vector3(45, 14, -30),
-      new THREE.Vector3(10, 4, -5),
+      new THREE.Vector3(160, 85, -160),
+      new THREE.Vector3(120, 62, -115),
+      new THREE.Vector3(45, 22, -35),
+      new THREE.Vector3(8, 3, -4),
       new THREE.Vector3(0, 0, 0)
     ]);
   }, []);
@@ -1302,7 +1563,7 @@ function CameraRig({
     if (!controls.current) return;
 
     if (isEntering) {
-      const duration = 3.8;
+      const duration = 4.6;
       entryElapsed.current += delta;
       const rawT = Math.min(1, entryElapsed.current / duration);
       const easeT = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
@@ -1314,8 +1575,6 @@ function CameraRig({
       controls.current.target.copy(lookTarget);
       controls.current.update();
 
-      onEntryProgress(Math.round(rawT * 100));
-
       if (rawT >= 1) {
         onEntryFinish();
       }
@@ -1325,10 +1584,8 @@ function CameraRig({
     if (selected && positionsRef.current[selected.id]) {
       const target = positionsRef.current[selected.id];
       const baseMult = selected.isSpiralGalaxy ? 2.2 : selected.category === 'moon' ? 6.5 : 4.2;
-      // در موبایل دوربین کمی عقب‌تر می‌ایستد تا جرم کوچک‌تر و کامل‌تر دیده شود
       const distMult = isMobile ? baseMult * 1.65 : baseMult;
 
-      // در موبایل نقطه نگاه دوربین کمی پایین‌تر قرار می‌گیرد تا جرم در فضای خالی نیمه بالایی صفحه بنشیند
       const lookPoint = isMobile
         ? target.clone().add(new THREE.Vector3(0, -selected.radius * 1.05, 0))
         : target;
@@ -1347,7 +1604,7 @@ function CameraRig({
     controls.current.update();
   });
 
-  return <OrbitControls ref={controls} enableDamping dampingFactor={0.05} maxDistance={320} minDistance={1.2} />;
+  return <OrbitControls ref={controls} enableDamping dampingFactor={0.05} maxDistance={360} minDistance={1.2} />;
 }
 
 export default function App() {
@@ -1358,7 +1615,6 @@ export default function App() {
   const [coreCutaway, setCoreCutaway] = useState(false);
   const [isPaused, setIsPaused] = useState(true);
   const [isEntering, setIsEntering] = useState(true);
-  const [entryPercent, setEntryPercent] = useState(0);
   const [showSpacetimeGrid, setShowSpacetimeGrid] = useState(false);
   const [wavelength, setWavelength] = useState<WavelengthMode>('optical');
   const [audioEnabled, setAudioEnabled] = useState(false);
@@ -1480,6 +1736,11 @@ export default function App() {
   const handleCometPass = (meteor: MeteorItem) => {
     spaceAudio.playMeteorPassEffect(meteor.rarity);
 
+    setCometAlert(meteor);
+    setTimeout(() => {
+      setCometAlert((curr) => (curr?.id === meteor.id ? null : curr));
+    }, 7500);
+
     setLoggedMeteors((prev) => {
       if (prev[meteor.id]) {
         return prev;
@@ -1496,18 +1757,23 @@ export default function App() {
       };
       localStorage.setItem('cosmos_logged_meteors', JSON.stringify(updated));
 
-      setCometAlert(meteor);
-      setTimeout(() => setCometAlert(null), 6000);
-
       if (Object.keys(updated).length === METEOR_CATALOG.length) {
         setTimeout(() => {
           setActiveBookmarkNote('🏆 تبریک! پرونده تمام ۱۸ شهاب‌سنگ و جرم میان‌ستاره‌ای در دفترچه تکمیل شد.');
           setTimeout(() => setActiveBookmarkNote(null), 7000);
-        }, 6200);
+        }, 7600);
       }
 
       return updated;
     });
+  };
+
+  const handleOpenMeteorFromAlert = (meteor: MeteorItem) => {
+    setCometAlert(null);
+    setMeteorFilter('all');
+    setSelectedMeteor(meteor);
+    setShowMeteorLog(true);
+    setMobileToolsOpen(false);
   };
 
   const sendPromptToAgent = async (promptText: string) => {
@@ -1525,7 +1791,7 @@ export default function App() {
 
     try {
       const apiBaseUrl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '');
-      const res = await fetch(`${apiBaseUrl}/api/agent`,  {
+      const res = await fetch(`${apiBaseUrl}/api/agent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1637,14 +1903,15 @@ export default function App() {
       <Canvas
         dpr={device.dpr}
         gl={{ antialias: !device.isMobile, powerPreference: 'high-performance' }}
-        camera={{ position: [240, 125, -240], fov: device.isMobile ? 54 : 46 }}
+        camera={{ position: [270, 155, -270], fov: device.isMobile ? 54 : 46 }}
         onPointerMissed={() => handleSelect(null)}
       >
         <color attach="background" args={[wavelength === 'infrared' ? '#0c0303' : wavelength === 'xray' ? '#050212' : '#010206']} />
         <ambientLight intensity={0.28} />
         <pointLight position={[0, 0, 0]} intensity={3.8} color="#FFF3D6" decay={0} />
-        <Stars radius={280} depth={110} count={device.starCount} factor={5.5} saturation={0.65} fade speed={isEntering ? 3.5 : 0.6} />
+        <Stars radius={320} depth={120} count={device.starCount} factor={5.5} saturation={0.65} fade speed={isEntering ? 4.2 : 0.6} />
 
+        <MilkyWayIntroGalaxy active={isEntering} isMobile={device.isMobile} />
         <HyperspaceWarpStreaks active={isEntering} isMobile={device.isMobile} />
 
         <TimeEngine
@@ -1656,7 +1923,7 @@ export default function App() {
 
         <SpacetimeGrid visible={showSpacetimeGrid && activeEvent === 'none'} isMobile={device.isMobile} />
         <AsteroidBelt isMobile={device.isMobile} />
-        <RandomComet triggerKey={cometTrigger} onCometPass={handleCometPass} />
+        <RandomComet triggerKey={cometTrigger} isEntering={isEntering} onCometPass={handleCometPass} />
         <TimeBookmarkVisualFX eventYear={activeTimeEventYear} positionsRef={positionsRef} />
         <CosmicEventSimulation activeEvent={activeEvent} simParticles={device.simParticles} />
 
@@ -1693,48 +1960,22 @@ export default function App() {
           positionsRef={positionsRef}
           isEntering={isEntering}
           isMobile={device.isMobile}
-          onEntryProgress={setEntryPercent}
           onEntryFinish={() => setIsEntering(false)}
         />
       </Canvas>
 
       <div className="pointer-events-none fixed inset-1.5 sm:inset-3 border border-cyan-500/20 rounded-xl" />
 
-      {/* نمایشگر سینمایی اپنینگ */}
+      {/* دکمه مینیمال رد کردن انیمیشن ورود */}
       {isEntering && (
-        <div className="fixed inset-0 z-40 pointer-events-none flex flex-col items-center justify-between py-10 px-4 bg-gradient-to-b from-slate-950/40 via-transparent to-slate-950/60">
-          <div className="text-center space-y-1 animate-pulse">
-            <div className="text-[10px] sm:text-xs font-scifi text-cyan-400 tracking-[0.25em]">ASTRO-LAB // EXPLORATION SYSTEM</div>
-            <h2 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-l from-cyan-200 via-sky-400 to-purple-400 font-scifi">
-              COSMOS
-            </h2>
-          </div>
-
-          <div className="flex flex-col items-center gap-2.5 pointer-events-auto">
-            <div className="sci-fi-cut px-4 py-2 bg-slate-950/85 backdrop-blur-xl border border-cyan-400/40 text-center">
-              <div className="text-[11px] sm:text-xs text-cyan-200 font-medium">
-                {entryPercent < 35
-                  ? 'عبور از خوشه‌های کهکشانی و آندرومدا...'
-                  : entryPercent < 75
-                  ? 'ورود به حاشیه منظومه شمسی...'
-                  : 'تثبیت مدار کاوشگر...'}
-              </div>
-              <div className="w-48 sm:w-56 h-1.5 bg-slate-800 rounded-full overflow-hidden mt-2 mx-auto">
-                <div
-                  className="h-full bg-gradient-to-l from-cyan-400 to-purple-500 transition-all duration-150"
-                  style={{ width: `${entryPercent}%` }}
-                />
-              </div>
-            </div>
-
-            <button
-              onClick={() => setIsEntering(false)}
-              className="cosmic-btn sci-fi-cut px-4 py-1.5 text-[11px] font-bold bg-slate-900/90 border border-slate-700 hover:border-cyan-400 text-slate-300 hover:text-white flex items-center gap-1.5 cursor-pointer"
-            >
-              <FastForward className="w-3.5 h-3.5 text-cyan-400" />
-              <span>رد کردن انیمیشن</span>
-            </button>
-          </div>
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 pointer-events-auto">
+          <button
+            onClick={() => setIsEntering(false)}
+            className="cosmic-btn sci-fi-cut px-4 py-1.5 text-[11px] font-bold bg-slate-950/75 backdrop-blur-md border border-slate-700/80 hover:border-cyan-400 text-slate-300 hover:text-white flex items-center gap-1.5 cursor-pointer transition-all"
+          >
+            <FastForward className="w-3.5 h-3.5 text-cyan-400" />
+            <span>رد کردن</span>
+          </button>
         </div>
       )}
 
@@ -1742,21 +1983,29 @@ export default function App() {
       {(cometAlert || activeBookmarkNote) && (
         <div className="fixed top-20 sm:top-32 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-md flex flex-col items-center gap-2 pointer-events-none">
           {cometAlert && (
-            <div
-              className={`sci-fi-cut w-full px-3.5 py-2 backdrop-blur-xl border flex items-center gap-2 animate-bounce ${
+            <button
+              onClick={() => handleOpenMeteorFromAlert(cometAlert)}
+              className={`pointer-events-auto text-right sci-fi-cut w-full px-3.5 py-2.5 backdrop-blur-xl border flex items-center justify-between gap-2 cursor-pointer transition-transform hover:scale-[1.02] ${
                 cometAlert.rarity === 'legendary'
-                  ? 'bg-purple-950/95 border-purple-400 text-purple-100 shadow-[0_0_30px_rgba(192,132,252,0.7)]'
+                  ? 'bg-purple-950/95 border-purple-400 text-purple-100 shadow-[0_0_30px_rgba(192,132,252,0.75)]'
                   : cometAlert.rarity === 'rare'
-                  ? 'bg-amber-950/95 border-amber-400 text-amber-100 shadow-[0_0_25px_rgba(251,191,36,0.5)]'
-                  : 'bg-sky-950/95 border-sky-400 text-sky-100 shadow-[0_0_20px_rgba(56,189,248,0.4)]'
+                  ? 'bg-amber-950/95 border-amber-400 text-amber-100 shadow-[0_0_25px_rgba(251,191,36,0.55)]'
+                  : 'bg-sky-950/95 border-sky-400 text-sky-100 shadow-[0_0_20px_rgba(56,189,248,0.45)]'
               }`}
             >
-              <AlertTriangle className="w-4 h-4 shrink-0" style={{ color: cometAlert.color }} />
-              <div className="text-[11px] sm:text-xs">
-                <span className="font-bold">رصد جدید ({cometAlert.rarityLabel}): </span>
-                <span>{cometAlert.name} ثبت شد!</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 shrink-0 animate-pulse" style={{ color: cometAlert.color }} />
+                <div className="text-[11px] sm:text-xs min-w-0">
+                  <div className="font-bold truncate">
+                    رصد جدید ({cometAlert.rarityLabel}): {cometAlert.name}
+                  </div>
+                  <div className="text-[10px] opacity-85 mt-0.5">
+                    برای مشاهده جزئیات کامل در لاگ کلیک کنید ↖
+                  </div>
+                </div>
               </div>
-            </div>
+              <BookOpen className="w-4 h-4 shrink-0 opacity-90" />
+            </button>
           )}
           {activeBookmarkNote && (
             <div className="sci-fi-cut w-full px-3.5 py-2 bg-emerald-950/95 border border-emerald-400 text-emerald-100 shadow-[0_0_25px_rgba(16,185,129,0.4)] text-[11px] sm:text-xs flex items-center gap-2">
@@ -1767,7 +2016,7 @@ export default function App() {
         </div>
       )}
 
-      {/* هدر واکنش‌گرا برای موبایل، تبلت و دسکتاپ */}
+      {/* هدر واکنش‌گرا */}
       <header
         className={`absolute top-2.5 sm:top-4 right-3 left-3 sm:right-5 sm:left-5 flex flex-col gap-1.5 sm:gap-2 pointer-events-none transition-all duration-700 ${
           isEntering ? 'opacity-0 -translate-y-4' : 'opacity-100 translate-y-0'
@@ -1928,7 +2177,7 @@ export default function App() {
           </div>
         )}
 
-        {/* ردیف سوم: ناوبری اجرام (در موبایل هنگام انتخاب جرم موقتاً مخفی می‌شود تا فضای دید باز بماند) */}
+        {/* ردیف سوم: ناوبری اجرام */}
         {activeEvent === 'none' && (
           device.isMobile ? (
             !selected && (
@@ -2077,7 +2326,7 @@ export default function App() {
               ))}
               <button
                 onClick={() => setShowTimeMachine(false)}
-                className="p-1 text-slate-400 hover:text-white cursor-pointer mr-1"
+                className="w-6 h-6 rounded-full bg-slate-900 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer mr-1"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -2170,9 +2419,9 @@ export default function App() {
               </div>
               <button
                 onClick={() => { setShowMeteorLog(false); setSelectedMeteor(null); }}
-                className="cosmic-btn p-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+                className="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -2197,12 +2446,33 @@ export default function App() {
               ))}
             </div>
 
+            {selectedMeteor && (
+              <div className="mt-3 p-3.5 rounded-xl bg-slate-900/95 border border-cyan-400/60 shadow-[0_0_25px_rgba(34,211,238,0.2)] text-xs space-y-2 shrink-0">
+                <div className="flex justify-between items-center gap-2">
+                  <h4 className="text-sm font-bold" style={{ color: selectedMeteor.color }}>
+                    {selectedMeteor.name} ({selectedMeteor.speedInfo})
+                  </h4>
+                  <button
+                    onClick={() => setSelectedMeteor(null)}
+                    className="w-6 h-6 rounded-full bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <p className="text-slate-200 leading-6">{selectedMeteor.history}</p>
+                <p className="text-purple-200 bg-purple-950/40 p-2 rounded-lg border border-purple-500/30 leading-5">
+                  <strong>نکته علمی:</strong> {selectedMeteor.scientificFact}
+                </p>
+              </div>
+            )}
+
             <div className="mt-3 flex-1 overflow-y-auto cosmic-scroll grid grid-cols-1 md:grid-cols-2 gap-3 pl-1">
               {filteredMeteors.map((m) => {
                 const unlockedTime = loggedMeteors[m.id];
                 const isUnlocked = Boolean(unlockedTime);
                 const isLegend = m.rarity === 'legendary';
                 const isRare = m.rarity === 'rare';
+                const isSelectedCard = selectedMeteor?.id === m.id;
 
                 return (
                   <div
@@ -2210,7 +2480,9 @@ export default function App() {
                     onClick={() => isUnlocked && setSelectedMeteor(m)}
                     className={`sci-fi-cut p-3.5 border transition-all ${
                       isUnlocked
-                        ? isLegend
+                        ? isSelectedCard
+                          ? 'bg-cyan-950/45 border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.3)] cursor-pointer'
+                          : isLegend
                           ? 'bg-purple-950/35 border-purple-400/70 cursor-pointer'
                           : isRare
                           ? 'bg-amber-950/25 border-amber-400/60 cursor-pointer'
@@ -2265,28 +2537,11 @@ export default function App() {
                 );
               })}
             </div>
-
-            {selectedMeteor && (
-              <div className="mt-3 p-3.5 rounded-xl bg-slate-900/95 border border-cyan-400/50 text-xs space-y-2 shrink-0">
-                <div className="flex justify-between items-center">
-                  <h4 className="text-sm font-bold" style={{ color: selectedMeteor.color }}>
-                    {selectedMeteor.name} ({selectedMeteor.speedInfo})
-                  </h4>
-                  <button onClick={() => setSelectedMeteor(null)} className="text-slate-400 hover:text-white cursor-pointer">
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                <p className="text-slate-200 leading-6">{selectedMeteor.history}</p>
-                <p className="text-purple-200 bg-purple-950/40 p-2 rounded-lg border border-purple-500/30 leading-5">
-                  <strong>نکته علمی:</strong> {selectedMeteor.scientificFact}
-                </p>
-              </div>
-            )}
           </div>
         </div>
       )}
 
-      {/* پنل تحلیل نظریه و پدیده فعال (واکنش‌گرا و جمع‌وجور در موبایل) */}
+      {/* پنل تحلیل نظریه و پدیده فعال */}
       {selectedTheory && theoryAccuracy && (
         <aside className="sci-fi-cut fixed bottom-2.5 left-2.5 right-2.5 sm:left-auto sm:bottom-8 sm:right-8 sm:w-96 max-h-[44dvh] sm:max-h-[70vh] overflow-y-auto cosmic-scroll p-3.5 sm:p-5 bg-slate-950/94 backdrop-blur-2xl border border-amber-500/50 shadow-[0_0_45px_rgba(245,158,11,0.25)] z-30 transition-all duration-500 ease-out">
           <div className="flex justify-between items-start border-b border-amber-500/25 pb-2">
@@ -2305,9 +2560,9 @@ export default function App() {
             </div>
             <button
               onClick={() => { setActiveEvent('none'); setSelectedTheory(null); }}
-              className="cosmic-btn p-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-400 hover:text-white cursor-pointer"
+              className="w-7 h-7 rounded-full bg-slate-900 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
@@ -2343,7 +2598,7 @@ export default function App() {
         </aside>
       )}
 
-      {/* هاب یکپارچه جرم انتخاب‌شده (در موبایل پایین صفحه جمع‌وجور می‌ماند تا جرم در فضای خالی بالا دیده شود) */}
+      {/* هاب یکپارچه جرم انتخاب‌شده */}
       {selected && !selectedTheory && epistemicBadge && (
         <aside className="sci-fi-cut fixed bottom-2.5 left-2.5 right-2.5 sm:left-auto sm:bottom-8 sm:right-6 sm:w-84 max-h-[42dvh] sm:max-h-[70vh] overflow-y-auto cosmic-scroll p-3.5 sm:p-5 bg-slate-950/92 backdrop-blur-2xl border border-cyan-500/45 shadow-[0_0_45px_rgba(6,182,212,0.25)] z-30 transition-all duration-500 ease-out">
           <div className="flex justify-between items-start border-b border-cyan-500/20 pb-2">
@@ -2358,9 +2613,9 @@ export default function App() {
             </div>
             <button
               onClick={() => handleSelect(null)}
-              className="cosmic-btn p-1.5 rounded-lg bg-slate-900/90 border border-slate-700 hover:border-red-400 text-slate-400 hover:text-red-400 cursor-pointer shrink-0"
+              className="w-7 h-7 rounded-full bg-slate-900/90 border border-slate-700 hover:border-red-400 text-slate-400 hover:text-red-400 flex items-center justify-center cursor-pointer shrink-0"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
 
@@ -2475,9 +2730,9 @@ export default function App() {
               </div>
               <button
                 onClick={() => setShowFullModal(false)}
-                className="cosmic-btn p-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white cursor-pointer"
+                className="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -2514,7 +2769,7 @@ export default function App() {
         </div>
       )}
 
-      {/* دکمه و پنجره دستیار ایجنتیک (در موبایل وقتی کارت جرم باز است پنهان می‌شود تا روی متن نیفتد) */}
+      {/* دکمه و پنجره دستیار ایجنتیک */}
       <div
         className={`fixed bottom-3 left-3 right-3 sm:right-auto sm:bottom-6 sm:left-6 z-40 flex justify-end sm:justify-start pointer-events-none transition-opacity duration-700 ${
           isEntering ? 'opacity-0' : 'opacity-100'
@@ -2553,8 +2808,8 @@ export default function App() {
                   AI ASTRO-AGENT {selected ? `• ${selected.name}` : ''}
                 </span>
               </div>
-              <button onClick={() => setChatOpen(false)} className="text-slate-400 hover:text-white cursor-pointer p-1">
-                <X className="w-4 h-4" />
+              <button onClick={() => setChatOpen(false)} className="w-6 h-6 rounded-full bg-slate-900 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
