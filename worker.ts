@@ -9,6 +9,13 @@ export default {
 
     if (url.pathname === "/api/agent" && request.method === "POST") {
       try {
+        if (!env.OPENROUTER_API_KEY) {
+          return new Response(
+            JSON.stringify({ detail: "OPENROUTER_API_KEY is not set in Cloudflare Secrets." }),
+            { status: 500, headers: { "Content-Type": "application/json" } }
+          );
+        }
+
         const body = (await request.json()) as {
           prompt?: string;
           language?: string;
@@ -45,13 +52,21 @@ export default {
         });
 
         const data = (await orRes.json()) as any;
+        if (!orRes.ok) {
+          return new Response(
+            JSON.stringify({ detail: data?.error?.message || "OpenRouter API error" }),
+            { status: orRes.status, headers: { "Content-Type": "application/json" } }
+          );
+        }
+
         const reply =
           data?.choices?.[0]?.message?.content ||
           (isFa ? "پاسخی از مدل دریافت نشد." : "No response from model.");
 
-        return new Response(JSON.stringify({ response: reply, model: data?.model || "openrouter" }), {
-          headers: { "Content-Type": "application/json" },
-        });
+        return new Response(
+          JSON.stringify({ response: reply, model: data?.model || "openrouter" }),
+          { headers: { "Content-Type": "application/json" } }
+        );
       } catch (err: any) {
         return new Response(JSON.stringify({ detail: err?.message || "Agent error" }), {
           status: 500,
