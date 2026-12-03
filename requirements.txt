@@ -1,7 +1,0 @@
-fastapi
-uvicorn
-google-genai
-pydantic
-python-dotenv
-pip install slowapi
-pip freeze > requirements.txt
