@@ -147,8 +147,8 @@ export const TheoriesGalleryModal: React.FC<TheoriesGalleryModalProps> = ({
           </button>
         </div>
 
-        {/* شبکه کارت‌های نظریه‌ها */}
-        <div className="mt-4 flex-1 overflow-y-auto overflow-x-hidden cosmic-scroll grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pl-0.5 pb-2">
+        {/* لیست کارت‌های نظریه‌ها: در موبایل Flex عمودی بدون فشردگی و در دسکتاپ Grid سه‌ستونه */}
+        <div className="mt-4 flex-1 min-h-0 overflow-y-auto overflow-x-hidden cosmic-scroll flex flex-col md:grid md:grid-cols-2 lg:grid-cols-3 md:auto-rows-max gap-4 pl-0.5 pb-4">
           {theories.map((theory) => {
             const isCurrent = activeEvent === theory.id;
             return (
@@ -158,7 +158,7 @@ export const TheoriesGalleryModal: React.FC<TheoriesGalleryModalProps> = ({
                   onSelectTheory(theory);
                   onClose();
                 }}
-                className={`sci-fi-cut group shrink-0 h-auto flex flex-col justify-between bg-slate-900/85 border transition-all cursor-pointer overflow-hidden ${
+                className={`sci-fi-cut group shrink-0 flex flex-col justify-between bg-slate-900/85 border transition-all cursor-pointer ${
                   isCurrent
                     ? 'border-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.4)]'
                     : 'border-slate-800 hover:border-amber-400/70 hover:-translate-y-1 hover:shadow-[0_10px_30px_rgba(245,158,11,0.18)]'
