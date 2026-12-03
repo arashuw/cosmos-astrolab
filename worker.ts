@@ -11,29 +11,38 @@ export default {
       try {
         if (!env.OPENROUTER_API_KEY) {
           return new Response(
-            JSON.stringify({ detail: "OPENROUTER_API_KEY is not set in Cloudflare Secrets." }),
+            JSON.stringify({ detail: "کلید OPENROUTER_API_KEY در تنظیمات کلودفلر ثبت نشده است." }),
             { status: 500, headers: { "Content-Type": "application/json" } }
           );
         }
 
         const body = (await request.json()) as {
+          message?: string;
           prompt?: string;
-          language?: string;
-          context?: string;
+          current_body?: string | null;
+          current_event?: string | null;
+          wavelength?: string | null;
+          current_year?: number | null;
         };
 
-        const prompt = (body.prompt || "").trim().slice(0, 1000);
-        if (!prompt) {
-          return new Response(JSON.stringify({ detail: "Prompt is required" }), {
+        const userMessage = (body.message || body.prompt || "").trim().slice(0, 1000);
+        if (!userMessage) {
+          return new Response(JSON.stringify({ detail: "متن پیام خالی است." }), {
             status: 400,
             headers: { "Content-Type": "application/json" },
           });
         }
 
-        const isFa = body.language === "fa";
-        const systemPrompt = isFa
-          ? `تو دستیار هوشمند رصدخانه فضایی COSMOS هستی. دقیق، علمی و به زبان فارسی روان پاسخ بده. زمینه فعلی کاربر: ${body.context || "منظومه شمسی"}`
-          : `You are the COSMOS Astro-Lab AI assistant. Answer concisely and scientifically in English. Current context: ${body.context || "Solar System"}`;
+        const contextParts = [
+          body.current_body ? `جرم فضایی انتخاب‌شده: ${body.current_body}` : null,
+          body.current_event ? `رویداد: ${body.current_event}` : null,
+          body.wavelength ? `طول موج رصدی: ${body.wavelength}` : null,
+          body.current_year ? `سال شبیه‌سازی: ${body.current_year}` : null,
+        ].filter(Boolean);
+
+        const systemPrompt = `تو دستیار هوشمند رصدخانه فضایی COSMOS هستی. دقیق، علمی و به همان زبانی که کاربر پیام داده (فارسی یا انگلیسی) پاسخ بده. ${
+          contextParts.length ? `وضعیت فعلی کاربر: ${contextParts.join(" | ")}` : ""
+        }`;
 
         const orRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
@@ -45,7 +54,7 @@ export default {
             model: "openrouter/auto",
             messages: [
               { role: "system", content: systemPrompt },
-              { role: "user", content: prompt },
+              { role: "user", content: userMessage },
             ],
             max_tokens: 700,
           }),
@@ -54,17 +63,14 @@ export default {
         const data = (await orRes.json()) as any;
         if (!orRes.ok) {
           return new Response(
-            JSON.stringify({ detail: data?.error?.message || "OpenRouter API error" }),
+            JSON.stringify({ detail: data?.error?.message || "خطا از سمت OpenRouter" }),
             { status: orRes.status, headers: { "Content-Type": "application/json" } }
           );
         }
 
-        const reply =
-          data?.choices?.[0]?.message?.content ||
-          (isFa ? "پاسخی از مدل دریافت نشد." : "No response from model.");
-
+        const reply = data?.choices?.[0]?.message?.content || "پاسخی دریافت نشد.";
         return new Response(
-          JSON.stringify({ response: reply, model: data?.model || "openrouter" }),
+          JSON.stringify({ response: reply, reply, model: data?.model || "openrouter" }),
           { headers: { "Content-Type": "application/json" } }
         );
       } catch (err: any) {
