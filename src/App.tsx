@@ -1964,8 +1964,6 @@ export default function App() {
         />
       </Canvas>
 
-      <div className="pointer-events-none fixed inset-1.5 sm:inset-3 border border-cyan-500/20 rounded-xl" />
-
       {/* دکمه مینیمال رد کردن انیمیشن ورود */}
       {isEntering && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 pointer-events-auto">
@@ -2049,7 +2047,7 @@ export default function App() {
               className="cosmic-btn sci-fi-cut flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold bg-gradient-to-r from-amber-500/25 via-orange-500/20 to-amber-500/25 border border-amber-400/70 text-amber-100 cursor-pointer"
             >
               <Atom className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 animate-spin" style={{ animationDuration: '10s' }} />
-              <span>{device.isMobile ? `نظریه‌ها (${COSMIC_THEORIES.length})` : `نظریه‌ها و شبیه‌سازی‌ها (${COSMIC_THEORIES.length})`}</span>
+              <span>{device.isMobile ? 'نظریه‌ها' : `نظریه‌ها و شبیه‌سازی‌ها (${COSMIC_THEORIES.length})`}</span>
             </button>
 
             {device.isMobile && (
