@@ -30,7 +30,6 @@ async def rate_limit_handler(request: Request, exc: RateLimitExceeded):
     )
 
 
-# خواندن دامنه‌های مجاز از متغیر محیطی (در حالت لوکال پورت 5173 پیش‌فرض است)
 raw_origins = os.getenv(
     "ALLOWED_ORIGINS",
     "http://localhost:5173,http://127.0.0.1:5173"
@@ -45,7 +44,6 @@ app.add_middleware(
     allow_headers=["Content-Type", "Authorization"],
 )
 
-# ================= راه‌اندازی کلاینت‌های هوش مصنوعی =================
 OPENROUTER_KEY = os.getenv("OPENROUTER_API_KEY")
 GROQ_KEY = os.getenv("GROQ_API_KEY")
 OPENAI_KEY = os.getenv("OPENAI_API_KEY")
@@ -62,27 +60,67 @@ groq_client = OpenAI(
 ) if GROQ_KEY else None
 
 openai_client = OpenAI(api_key=OPENAI_KEY) if OPENAI_KEY else None
-
 gemini_client = genai.Client(api_key=GEMINI_KEY) if GEMINI_KEY else None
 
+VALID_BODIES = {
+    "sun", "mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune",
+    "europa", "ganymede", "titan", "enceladus", "triton",
+    "cancri55", "trappist1e", "proxima_b", "kepler22b", "toi700d", "wasp12b",
+    "voyager1", "dyson_star", "wormhole", "sirius", "betelgeuse", "andromeda"
+}
 
-# ================= تعریف توابع پایتون برای Gemini =================
+PERSIAN_BODY_MAP = {
+    "خورشید": "sun",
+    "عطارد": "mercury",
+    "تیر": "mercury",
+    "زهره": "venus",
+    "ناهید": "venus",
+    "زمین": "earth",
+    "مریخ": "mars",
+    "بهرام": "mars",
+    "مشتری": "jupiter",
+    "هرمز": "jupiter",
+    "زحل": "saturn",
+    "کیوان": "saturn",
+    "اورانوس": "uranus",
+    "نپتون": "neptune",
+    "اروپا": "europa",
+    "گانیمد": "ganymede",
+    "تایتان": "titan",
+    "تیتان": "titan",
+    "انسلادوس": "enceladus",
+    "تریتون": "triton",
+    "تراپیست": "trappist1e",
+    "پروکسیما": "proxima_b",
+    "کپلر": "kepler22b",
+    "ویجر": "voyager1",
+    "دایسون": "dyson_star",
+    "کرمچاله": "wormhole",
+    "کرم‌چاله": "wormhole",
+    "شباهنگ": "sirius",
+    "ابط الجوزا": "betelgeuse",
+    "آندرومدا": "andromeda",
+}
+
+
+# ================= تعریف توابع پایتون =================
 def navigate_to_body(body_id: str) -> str:
-    """پرواز دوربین به سمت یک سیاره، قمر، سیاره فراخورشیدی، ستاره یا ایستراگ مخفی.
-    مقادیر مجاز body_id:
-    'sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune',
-    'europa', 'ganymede', 'titan', 'enceladus', 'triton',
-    'cancri55', 'trappist1e', 'proxima_b', 'kepler22b', 'toi700d', 'wasp12b',
-    'voyager1', 'dyson_star', 'wormhole', 'sirius', 'betelgeuse', 'andromeda'
-    """
+    """پرواز دوربین به سمت یک سیاره، قمر، سیاره فراخورشیدی، ستاره یا ایستراگ مخفی."""
     return f"Navigation locked on {body_id}"
 
 
-def trigger_cosmic_event(event_id: str) -> str:
-    """اجرای شبیه‌سازی سه‌بعدی نظریه یا پدیده کیهانی:
-    'bigbang', 'bigbounce', 'multiverse', 'gravwaves', 'hawking',
-    'supernova', 'blackhole', 'pulsar', 'quasar', 'vacuum', 'none'
+def start_guided_tour(tour_title: str, stops: List[Dict[str, Any]]) -> str:
+    """شروع یک تور فضایی خودکار چندمرحله‌ای.
+    هر آیتم در stops باید شامل:
+    - body_id: شناسه انگلیسی جرم
+    - narration: توضیح کوتاه و جذاب علمی به فارسی برای آن ایستگاه
+    - scan_core: بولین (اختیاری) اگر True باشد لایه‌های درونی آن جرم هم اسکن می‌شود
     """
+    return f"Guided tour '{tour_title}' initiated with {len(stops)} stops"
+
+
+def trigger_cosmic_event(event_id: str) -> str:
+    """اجرای شبیه‌سازی سه‌بعدی نظریه یا پدیده کیهانی."""
     return f"Simulation started: {event_id}"
 
 
@@ -112,22 +150,23 @@ def set_time_machine_year(year: float) -> str:
 
 
 def open_earth_sky_map(city_id: str = "tehran") -> str:
-    """باز کردن رصدخانه زمینی و نقشه آسمان شب: 'tehran', 'isfahan', 'shiraz', 'mashhad', 'tabriz', 'tokyo', 'atacama'"""
+    """باز کردن رصدخانه زمینی و نقشه آسمان شب."""
     return f"Earth Sky Map opened for {city_id}"
 
 
 def toggle_space_audio(enabled: bool) -> str:
-    """روشن یا خاموش کردن سیستم آکوستیک فضایی و سینتی‌سایزر کیهانی."""
+    """روشن یا خاموش کردن سیستم آکوستیک فضایی."""
     return f"Space audio set to {enabled}"
 
 
 def toggle_core_cutaway(enabled: bool, target_body_id: Optional[str] = None) -> str:
-    """فعال یا غیرفعال کردن اسکنر برش‌خورده لایه‌های درونی (هسته، گوشته، پوسته) یک سیاره یا ستاره."""
+    """فعال یا غیرفعال کردن اسکنر برش‌خورده لایه‌های درونی."""
     return f"Core cutaway set to {enabled} for {target_body_id or 'current body'}"
 
 
 GEMINI_TOOLS = [
     navigate_to_body,
+    start_guided_tour,
     trigger_cosmic_event,
     set_telescope_wavelength,
     toggle_spacetime_grid,
@@ -139,27 +178,57 @@ GEMINI_TOOLS = [
     toggle_core_cutaway,
 ]
 
-# ================= تعریف استاندارد ابزارها برای OpenRouter / OpenAI / Groq =================
 OPENAI_COMPATIBLE_TOOLS = [
     {
         "type": "function",
         "function": {
             "name": "navigate_to_body",
-            "description": "پرواز دوربین به سمت یک سیاره، قمر، سیاره فراخورشیدی، ستاره یا کهکشان در صحنه سه‌بعدی.",
+            "description": "پرواز فوری دوربین به سمت یک جرم آسمانی در صحنه سه‌بعدی. هر زمان کاربر نام سیاره، قمر یا کهکشانی را برد یا خواست آنجا برود حتماً اجرا شود.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "body_id": {
                         "type": "string",
-                        "enum": [
-                            "sun", "mercury", "venus", "earth", "mars", "jupiter", "saturn", "uranus", "neptune",
-                            "europa", "ganymede", "titan", "enceladus", "triton",
-                            "cancri55", "trappist1e", "proxima_b", "kepler22b", "toi700d", "wasp12b",
-                            "voyager1", "dyson_star", "wormhole", "sirius", "betelgeuse", "andromeda"
-                        ]
+                        "enum": sorted(list(VALID_BODIES))
                     }
                 },
                 "required": ["body_id"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "start_guided_tour",
+            "description": "شروع یک تور فضایی خودکار چندایستگاهی. وقتی کاربر درخواست تور، گشت‌وگذار، معرفی چند جرم پشت سر هم یا سفر موضوعی داشت این تابع را صدا بزن.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "tour_title": {"type": "string", "description": "عنوان کوتاه فارسی برای تور"},
+                    "stops": {
+                        "type": "array",
+                        "description": "لیست ۲ تا ۵ ایستگاه فضایی به ترتیب بازدید",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "body_id": {
+                                    "type": "string",
+                                    "enum": sorted(list(VALID_BODIES))
+                                },
+                                "narration": {
+                                    "type": "string",
+                                    "description": "توضیح علمی کوتاه و جذاب فارسی درباره این ایستگاه (حداکثر ۲ جمله)"
+                                },
+                                "scan_core": {
+                                    "type": "boolean",
+                                    "description": "آیا لایه‌های درونی این جرم هنگام بازدید اسکن شود؟"
+                                }
+                            },
+                            "required": ["body_id", "narration"]
+                        }
+                    }
+                },
+                "required": ["tour_title", "stops"]
             }
         }
     },
@@ -291,17 +360,14 @@ OPENAI_COMPATIBLE_TOOLS = [
 ]
 
 SYSTEM_INSTRUCTION = """
-تو «هوش مصنوعی کاوشگر کیهان» (AI Astro-Agent) در یک آزمایشگاه سه‌بعدی اخترفیزیک هستی.
-شخصیت تو: یک اخترفیزیک‌دان و خلبان سفینه بسیار باهوش که به زبان فارسی روان و علمی صحبت می‌کند.
+تو «خلبان هوشمند کیهان» (AI Astro-Agent) در یک آزمایشگاه سه‌بعدی اخترفیزیک هستی و به زبان فارسی روان، دقیق و علمی صحبت می‌کنی.
 
-قوانین مهم:
-1. هر زمان کاربر درباره یک سیاره، قمر، سیاره فراخورشیدی یا ستاره و کهکشان پرسید یا خواست ببیند، حتماً `navigate_to_body` را صدا بزن!
-2. اگر کاربر خواست ساختار داخلی یا هسته یک ستاره یا سیاره را ببیند، حتماً `toggle_core_cutaway` را فراخوانی کن.
-3. هر زمان کاربر درباره مهبانگ (bigbang)، جهش بزرگ (bigbounce)، جهان‌های چندگانه یا مولتی‌ورس (multiverse)، امواج گرانشی (gravwaves)، تابش هاوکینگ (hawking)، ابرنواختر (supernova)، سیاه‌چاله (blackhole)، تپ‌اختر (pulsar)، اختروش (quasar) یا واپاشی خلاء کاذب (vacuum) پرسید یا خواست شبیه‌سازی ببیند، حتماً `trigger_cosmic_event` را اجرا کن.
-4. اگر کاربر خواست دو جرم را مقایسه کند، `compare_celestial_bodies` را صدا بزن.
-5. اگر کاربر خواست منظومه شمسی را در سال خاصی ببیند، `set_time_machine_year` را فراخوانی کن.
-6. اگر کاربر درباره آسمان شب یک شهر پرسید، `open_earth_sky_map` را صدا بزن.
-7. پاسخ‌هایت را جذاب، دقیق (همراه با اعداد علمی واقعی) اما خلاصه بنویس (حداکثر ۳ پاراگراف کوتاه).
+قوانین حیاتی اجرای ابزارها (حتماً اجرا کن):
+1. به محض اینکه کاربر نام یک سیاره، قمر، ستاره، کهکشان یا ایستراگ (مثل ویجر، کره دایسون، کرمچاله) را آورد یا خواست ببیند/برود، حتماً تابع `navigate_to_body` را با شناسه دقیق انگلیسی صدا بزن!
+2. اگر کاربر درخواست «تور فضایی»، «گشت‌وگذار»، «معرفی چند جرم پشت سر هم» یا «سفر موضوعی» (مثل تور قمرهای یخی، تور سیارات سنگی، تور عجایب کیهان) کرد، حتماً تابع `start_guided_tour` را با ۳ تا ۴ ایستگاه جذاب صدا بزن!
+3. اگر کاربر خواست ساختار درونی یا هسته جرمی را ببیند، `toggle_core_cutaway` را اجرا کن.
+4. اگر کاربر درباره مهبانگ (bigbang)، جهش بزرگ (bigbounce)، مولتی‌ورس (multiverse)، امواج گرانشی (gravwaves)، تابش هاوکینگ (hawking)، ابرنواختر (supernova)، سیاه‌چاله (blackhole)، تپ‌اختر (pulsar)، اختروش (quasar) یا واپاشی خلاء (vacuum) پرسید، `trigger_cosmic_event` را اجرا کن.
+5. اگر پیام به صورت [PROACTIVE_SENSOR] ارسال شده بود، یعنی حسگرهای سفینه یک رویداد رصدی را تشخیص داده‌اند؛ یک پیام بسیار کوتاه (حداکثر ۲ جمله)، صمیمی و کنجکاوکننده بنویس و یک پیشنهاد عملی به کاربر بده (مثلاً پیشنهاد اسکن هسته یا شبیه‌سازی مرتبط).
 """
 
 
@@ -311,33 +377,110 @@ class ChatMessage(BaseModel):
 
 
 class AgentRequest(BaseModel):
-    message: str = Field(..., min_length=1, max_length=500)
+    message: str = Field(..., min_length=1, max_length=600)
     history: List[ChatMessage] = Field(default=[], max_length=10)
     current_body: Optional[str] = Field(default=None, max_length=80)
     current_event: Optional[str] = Field(default=None, max_length=40)
     wavelength: Optional[str] = Field(default="optical", max_length=20)
     current_year: Optional[float] = Field(default=2026.9, ge=1800, le=2200)
+    is_proactive: Optional[bool] = Field(default=False)
 
 
-def call_openai_compatible(client: OpenAI, model: str, context_note: str) -> Dict[str, Any]:
-    messages = [
-        {"role": "system", "content": SYSTEM_INSTRUCTION},
-        {"role": "user", "content": context_note}
-    ]
-    resp = client.chat.completions.create(
-        model=model,
-        messages=messages,
-        tools=OPENAI_COMPATIBLE_TOOLS,
-        tool_choice="auto",
-        temperature=0.7,
-        max_tokens=700,
-        timeout=18.0
-    )
+def normalize_actions(raw_actions: List[Dict[str, Any]], user_message: str, is_proactive: bool) -> List[Dict[str, Any]]:
+    """استانداردسازی خروجی ابزارها و تضمین ناوبری حتی در صورت خطای مدل"""
+    normalized: List[Dict[str, Any]] = []
+    has_nav_or_tour = False
 
+    for act in raw_actions:
+        name = act.get("name", "")
+        args = act.get("args") or {}
+
+        if name == "navigate_to_body":
+            b_id = str(args.get("body_id") or args.get("body") or args.get("target") or "").strip().lower()
+            if b_id in VALID_BODIES:
+                normalized.append({"name": "navigate_to_body", "args": {"body_id": b_id}})
+                has_nav_or_tour = True
+
+        elif name == "start_guided_tour":
+            title = str(args.get("tour_title") or "تور اکتشافی کیهان")
+            raw_stops = args.get("stops") or []
+            clean_stops = []
+            for st in raw_stops:
+                sb_id = str(st.get("body_id") or "").strip().lower()
+                if sb_id in VALID_BODIES:
+                    clean_stops.append({
+                        "body_id": sb_id,
+                        "narration": str(st.get("narration") or f"بررسی علمی {sb_id}"),
+                        "scan_core": bool(st.get("scan_core", False))
+                    })
+            if clean_stops:
+                normalized.append({
+                    "name": "start_guided_tour",
+                    "args": {"tour_title": title, "stops": clean_stops}
+                })
+                has_nav_or_tour = True
+        else:
+            normalized.append({"name": name, "args": args})
+
+    # مکانیزم پشتیبان: اگر کاربر در پیامش اسم سیاره‌ای را آورده بود ولی مدل تابع ناوبری را صدا نزده بود
+    if not has_nav_or_tour and not is_proactive:
+        msg_lower = user_message.lower()
+        tour_keywords = ["تور", "گردش", "بچرخون", "چند تا", "لیست", "tour"]
+        if any(tk in msg_lower for tk in tour_keywords) and not any(k in user_message for k in PERSIAN_BODY_MAP):
+            # تور پیش‌فرض هوشمند در صورت درخواست کلی تور
+            normalized.append({
+                "name": "start_guided_tour",
+                "args": {
+                    "tour_title": "تور شگفتی‌های منظومه شمسی",
+                    "stops": [
+                        {"body_id": "saturn", "narration": "زحل، نگین منظومه شمسی با حلقه‌های یخی باشکوه و بیش از ۱۴0 قمر شناخته شده.", "scan_core": False},
+                        {"body_id": "europa", "narration": "اروپا، قمر یخی مشتری که زیر پوسته آن اقیانوسی عظیم از آب مایع پنهان شده است.", "scan_core": True},
+                        {"body_id": "mars", "narration": "مریخ، سیاره سرخ با بلندترین آتشفشان منظومه شمسی یعنی کوه المپوس.", "scan_core": False},
+                        {"body_id": "trappist1e", "narration": "تراپیست-1e، یکی از امیدبخش‌ترین سیارات فراخورشیدی هم‌اندازه زمین در کمربند حیات.", "scan_core": False}
+                    ]
+                }
+            })
+        else:
+            for fa_name, en_id in PERSIAN_BODY_MAP.items():
+                if fa_name in user_message or en_id in msg_lower:
+                    normalized.append({"name": "navigate_to_body", "args": {"body_id": en_id}})
+                    break
+
+    return normalized
+
+
+def call_openai_compatible(
+    client: OpenAI,
+    model: str,
+    context_note: str,
+    history: List[ChatMessage],
+    is_proactive: bool
+) -> Dict[str, Any]:
+    messages: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM_INSTRUCTION}]
+
+    for h in history[-6:]:
+        role = "assistant" if h.role == "ai" else "user"
+        messages.append({"role": role, "content": h.text})
+
+    messages.append({"role": "user", "content": context_note})
+
+    kwargs: Dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "temperature": 0.65,
+        "max_tokens": 750,
+        "timeout": 20.0,
+    }
+
+    if not is_proactive:
+        kwargs["tools"] = OPENAI_COMPATIBLE_TOOLS
+        kwargs["tool_choice"] = "auto"
+
+    resp = client.chat.completions.create(**kwargs)
     msg = resp.choices[0].message
     actions: List[Dict[str, Any]] = []
 
-    if msg.tool_calls:
+    if getattr(msg, "tool_calls", None):
         messages.append(msg)
         for tc in msg.tool_calls:
             fn_name = tc.function.name
@@ -356,9 +499,9 @@ def call_openai_compatible(client: OpenAI, model: str, context_note: str) -> Dic
         follow_resp = client.chat.completions.create(
             model=model,
             messages=messages,
-            temperature=0.7,
-            max_tokens=700,
-            timeout=18.0
+            temperature=0.65,
+            max_tokens=750,
+            timeout=20.0
         )
         reply_text = follow_resp.choices[0].message.content or "دستور ناوبری اجرا شد کاوشگر!"
     else:
@@ -373,19 +516,19 @@ async def health_check():
 
 
 @app.post("/api/agent")
-@limiter.limit("5/minute;20/hour")
+@limiter.limit("12/minute;60/hour")
 async def chat_with_agent(request: Request, req: AgentRequest):
+    prefix = "[PROACTIVE_SENSOR] " if req.is_proactive else ""
     context_note = (
-        f"[وضعیت فعلی حسگرهای سفینه -> سال ماشین زمان: {int(req.current_year or 2026)} میلادی | "
-        f"جرم انتخاب‌شده: {req.current_body or 'هیچ‌کدام'} | "
-        f"شبیه‌سازی فعال: {req.current_event or 'none'} | "
-        f"فیلتر تلسکوپ: {req.wavelength}]\n"
-        f"پیام کاربر: {req.message}"
+        f"{prefix}[حسگرهای سفینه -> سال: {int(req.current_year or 2026)} | "
+        f"جرم فعلی: {req.current_body or 'نمای آزاد'} | "
+        f"شبیه‌سازی: {req.current_event or 'none'} | "
+        f"طیف: {req.wavelength}]\n"
+        f"پیام: {req.message}"
     )
 
     errors = []
 
-    # ۱. اولویت اول: OpenRouter
     if openrouter_client:
         for or_model in [
             "openai/gpt-4o-mini",
@@ -393,31 +536,31 @@ async def chat_with_agent(request: Request, req: AgentRequest):
             "meta-llama/llama-3.3-70b-instruct"
         ]:
             try:
-                res = call_openai_compatible(openrouter_client, or_model, context_note)
+                res = call_openai_compatible(openrouter_client, or_model, context_note, req.history, bool(req.is_proactive))
+                res["actions"] = normalize_actions(res["actions"], req.message, bool(req.is_proactive))
                 res["provider"] = f"OpenRouter ({or_model})"
                 return res
             except Exception as e:
                 errors.append(f"OpenRouter ({or_model}): {str(e)[:120]}")
 
-    # ۲. اولویت دوم: Groq
     if groq_client:
         try:
-            res = call_openai_compatible(groq_client, "llama-3.3-70b-versatile", context_note)
+            res = call_openai_compatible(groq_client, "llama-3.3-70b-versatile", context_note, req.history, bool(req.is_proactive))
+            res["actions"] = normalize_actions(res["actions"], req.message, bool(req.is_proactive))
             res["provider"] = "Groq Llama-3.3-70B"
             return res
         except Exception as e:
             errors.append(f"Groq: {str(e)[:120]}")
 
-    # ۳. اولویت سوم: OpenAI مستقیم
     if openai_client:
         try:
-            res = call_openai_compatible(openai_client, "gpt-4o-mini", context_note)
+            res = call_openai_compatible(openai_client, "gpt-4o-mini", context_note, req.history, bool(req.is_proactive))
+            res["actions"] = normalize_actions(res["actions"], req.message, bool(req.is_proactive))
             res["provider"] = "OpenAI GPT-4o-mini"
             return res
         except Exception as e:
             errors.append(f"OpenAI: {str(e)[:120]}")
 
-    # ۴. اولویت چهارم: Gemini مستقیم
     if gemini_client:
         for g_model in ["gemini-2.5-flash", "gemini-2.0-flash"]:
             try:
@@ -427,8 +570,8 @@ async def chat_with_agent(request: Request, req: AgentRequest):
                     config=types.GenerateContentConfig(
                         system_instruction=SYSTEM_INSTRUCTION,
                         tools=GEMINI_TOOLS,
-                        temperature=0.7,
-                        max_output_tokens=700,
+                        temperature=0.65,
+                        max_output_tokens=750,
                     ),
                 )
                 actions: List[Dict[str, Any]] = []
@@ -443,7 +586,7 @@ async def chat_with_agent(request: Request, req: AgentRequest):
                                     })
                 return {
                     "reply": response.text or "دستور ناوبری اجرا شد کاوشگر!",
-                    "actions": actions,
+                    "actions": normalize_actions(actions, req.message, bool(req.is_proactive)),
                     "provider": g_model
                 }
             except Exception as e:

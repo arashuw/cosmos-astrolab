@@ -7,7 +7,8 @@ import {
   Crosshair, FileText, Satellite, Rocket, Layers,
   Zap, AlertTriangle, Radio, Grid, Eye, Lightbulb,
   Lock, Unlock, BookOpen, Clock, Scale, History, Globe2, Orbit,
-  Volume2, VolumeX, ScanLine, FastForward, Atom, Telescope, CheckCircle2, Cpu, SlidersHorizontal
+  Volume2, VolumeX, ScanLine, FastForward, Atom, Telescope, CheckCircle2, Cpu, SlidersHorizontal,
+  Navigation, SkipForward
 } from 'lucide-react';
 import {
   UNIVERSE_DATA,
@@ -38,6 +39,18 @@ const TheoriesGalleryModal = lazy(() =>
 const SpaceTelescopeObservatoryModal = lazy(() =>
   import('./components/SpaceTelescopeObservatoryModal').then((m) => ({ default: m.SpaceTelescopeObservatoryModal }))
 );
+
+interface TourStop {
+  body_id: string;
+  narration: string;
+  scan_core?: boolean;
+}
+
+interface ActiveTour {
+  title: string;
+  stops: TourStop[];
+  currentIndex: number;
+}
 
 function createGlowSprite(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -1525,6 +1538,9 @@ function CameraRig({
 }) {
   const controls = useRef<any>(null);
   const entryElapsed = useRef(0);
+  const isTrackingRef = useRef(false);
+  const isReturningOverviewRef = useRef(false);
+  const prevSelectedIdRef = useRef<string | null>(null);
 
   const defaultCamPos = useMemo(
     () => (isMobile ? new THREE.Vector3(0, 34, 72) : new THREE.Vector3(0, 26, 56)),
@@ -1550,6 +1566,18 @@ function CameraRig({
       new THREE.Vector3(0, 0, 0)
     ]);
   }, []);
+
+  useEffect(() => {
+    if (selected) {
+      isTrackingRef.current = true;
+      isReturningOverviewRef.current = false;
+      prevSelectedIdRef.current = selected.id;
+    } else if (prevSelectedIdRef.current !== null) {
+      isTrackingRef.current = false;
+      isReturningOverviewRef.current = true;
+      prevSelectedIdRef.current = null;
+    }
+  }, [selected]);
 
   useEffect(() => {
     if (!isEntering && controls.current && !selected) {
@@ -1581,7 +1609,7 @@ function CameraRig({
       return;
     }
 
-    if (selected && positionsRef.current[selected.id]) {
+    if (selected && isTrackingRef.current && positionsRef.current[selected.id]) {
       const target = positionsRef.current[selected.id];
       const baseMult = selected.isSpiralGalaxy ? 2.2 : selected.category === 'moon' ? 6.5 : 4.2;
       const distMult = isMobile ? baseMult * 1.65 : baseMult;
@@ -1598,13 +1626,38 @@ function CameraRig({
         )
       );
 
-      controls.current.target.lerp(lookPoint, delta * 3.8);
-      state.camera.position.lerp(camPos, delta * 3.2);
+      controls.current.target.lerp(lookPoint, Math.min(1, delta * 4));
+      state.camera.position.lerp(camPos, Math.min(1, delta * 3.5));
+
+      if (state.camera.position.distanceTo(camPos) < 0.25) {
+        isTrackingRef.current = false;
+      }
+    } else if (!selected && isReturningOverviewRef.current) {
+      const zeroVec = new THREE.Vector3(0, 0, 0);
+      controls.current.target.lerp(zeroVec, Math.min(1, delta * 5));
+      state.camera.position.lerp(defaultCamPos, Math.min(1, delta * 4));
+
+      if (state.camera.position.distanceTo(defaultCamPos) < 0.6) {
+        isReturningOverviewRef.current = false;
+      }
     }
+
     controls.current.update();
   });
 
-  return <OrbitControls ref={controls} enableDamping dampingFactor={0.05} maxDistance={360} minDistance={1.2} />;
+  return (
+    <OrbitControls
+      ref={controls}
+      enableDamping
+      dampingFactor={0.07}
+      maxDistance={360}
+      minDistance={1.2}
+      onStart={() => {
+        isTrackingRef.current = false;
+        isReturningOverviewRef.current = false;
+      }}
+    />
+  );
 }
 
 export default function App() {
@@ -1653,11 +1706,16 @@ export default function App() {
   const [showSkyMap, setShowSkyMap] = useState(false);
   const [skyMapCity, setSkyMapCity] = useState('tehran');
 
+  // وضعیت‌های تور فضایی خودکار و دستیار پیش‌دستانه
+  const [activeTour, setActiveTour] = useState<ActiveTour | null>(null);
+  const [proactiveBubble, setProactiveBubble] = useState<{ text: string; followUpPrompt: string } | null>(null);
+  const lastProactiveTriggerRef = useRef<string>('');
+
   const [chatOpen, setChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [isAgentThinking, setIsAgentThinking] = useState(false);
   const [messages, setMessages] = useState<{ role: 'ai' | 'user'; text: string; actionTag?: string }[]>([
-    { role: 'ai', text: 'سلام کاوشگر! به سیستم اکتشاف COSMOS خوش آمدی. از من بخواه هر سیاره، قمر یا کهکشانی رو بررسی کنیم، لایه‌های درونی ستارگان رو اسکن کنیم یا داده‌های رصدی رو تحلیل کنیم!' }
+    { role: 'ai', text: 'سلام کاوشگر! به سیستم اکتشاف COSMOS خوش آمدی. می‌تونی بگی «منو ببر به زحل»، «یه تور از قمرهای اقیانوسی برام بذار» یا هر سوال نجومی بپرسی!' }
   ]);
 
   const positionsRef = useRef<Record<string, THREE.Vector3>>({});
@@ -1675,6 +1733,76 @@ export default function App() {
   useEffect(() => {
     spaceAudio.updateCosmicSound(selected, activeEvent);
   }, [selected, activeEvent, audioEnabled]);
+
+  // منطق تور فضایی خودکار (حرکت خودکار بین ایستگاه‌ها)
+  useEffect(() => {
+    if (!activeTour) return;
+    const stop = activeTour.stops[activeTour.currentIndex];
+    if (!stop) {
+      setActiveTour(null);
+      return;
+    }
+
+    const targetBody = UNIVERSE_DATA.find((b) => b.id === stop.body_id.toLowerCase());
+    if (targetBody) {
+      setActiveEvent('none');
+      setSelectedTheory(null);
+      setSelected(targetBody);
+      setCoreCutaway(Boolean(stop.scan_core));
+    }
+
+    const timer = setTimeout(() => {
+      if (activeTour.currentIndex + 1 < activeTour.stops.length) {
+        setActiveTour((prev) => (prev ? { ...prev, currentIndex: prev.currentIndex + 1 } : null));
+      } else {
+        setActiveTour(null);
+        setCoreCutaway(false);
+        setActiveBookmarkNote('✨ تور فضایی با موفقیت به پایان رسید!');
+        setTimeout(() => setActiveBookmarkNote(null), 5000);
+      }
+    }, 9500);
+
+    return () => clearTimeout(timer);
+  }, [activeTour]);
+
+  // دستیار پیش‌دستانه: واکنش هوشمند به مکث کاربر روی یک جرم آسمانی
+  useEffect(() => {
+    if (!selected || isEntering || chatOpen || activeTour) return;
+    if (lastProactiveTriggerRef.current === selected.id) return;
+
+    const idleTimer = setTimeout(async () => {
+      if (chatOpen || activeTour) return;
+      lastProactiveTriggerRef.current = selected.id;
+      try {
+        const apiBaseUrl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '');
+        const res = await fetch(`${apiBaseUrl}/api/agent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: `کاربر بیش از ۱۰ ثانیه است که روی «${selected.name}» (${selected.en}) متمرکز شده است. یک نکته کوتاه و شگفت‌انگیز درباره آن بگو و پیشنهاد بده ساختار درونی یا مقایسه مقیاسش را ببیند.`,
+            current_body: selected.name,
+            current_event: activeEvent,
+            wavelength,
+            current_year: displayYear,
+            is_proactive: true
+          })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.reply) {
+          setProactiveBubble({
+            text: data.reply,
+            followUpPrompt: `ساختار درونی و شگفتی‌های «${selected.name}» را نشان بده و بیشتر توضیح بده.`
+          });
+          setTimeout(() => setProactiveBubble(null), 11000);
+        }
+      } catch {
+        // در صورت آفلاین بودن بک‌اند خطایی نمایش داده نشود
+      }
+    }, 12000);
+
+    return () => clearTimeout(idleTimer);
+  }, [selected, isEntering, chatOpen, activeTour]);
 
   const handleToggleAudio = (forceState?: boolean) => {
     const next = typeof forceState === 'boolean' ? forceState : !audioEnabled;
@@ -1724,6 +1852,7 @@ export default function App() {
   const handleTriggerEvent = (theory: TheoryEventInfo) => {
     setSelected(null);
     setCoreCutaway(false);
+    setActiveTour(null);
     setActiveTimeEventYear(null);
     setActiveEvent(theory.id);
     setSelectedTheory(theory);
@@ -1740,6 +1869,15 @@ export default function App() {
     setTimeout(() => {
       setCometAlert((curr) => (curr?.id === meteor.id ? null : curr));
     }, 7500);
+
+    // واکنش پیش‌دستانه خلبان هوشمند هنگام عبور شهاب‌سنگ کمیاب یا افسانه‌ای
+    if ((meteor.rarity === 'rare' || meteor.rarity === 'legendary') && !chatOpen && !activeTour) {
+      setProactiveBubble({
+        text: `📡 حسگرها عبور جرم ${meteor.rarityLabel} «${meteor.name}» از منشأ ${meteor.origin} را ثبت کردند! می‌خوای تحلیلش کنم؟`,
+        followUpPrompt: `درباره شهاب‌سنگ و جرم «${meteor.name}» (${meteor.en}) که الان از کنار منظومه رد شد توضیح بده.`
+      });
+      setTimeout(() => setProactiveBubble(null), 10000);
+    }
 
     setLoggedMeteors((prev) => {
       if (prev[meteor.id]) {
@@ -1778,6 +1916,7 @@ export default function App() {
 
   const sendPromptToAgent = async (promptText: string) => {
     if (!promptText.trim() || isAgentThinking) return;
+    setProactiveBubble(null);
     if (device.isMobile) {
       setSelected(null);
       setSelectedTheory(null);
@@ -1786,6 +1925,7 @@ export default function App() {
     }
     setChatOpen(true);
     setChatInput('');
+    const currentHistory = [...messages];
     setMessages((prev) => [...prev, { role: 'user', text: promptText }]);
     setIsAgentThinking(true);
 
@@ -1796,6 +1936,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: promptText,
+          history: currentHistory.slice(-6),
           current_body: selected?.name || null,
           current_event: activeEvent,
           wavelength,
@@ -1811,13 +1952,23 @@ export default function App() {
       if (Array.isArray(data.actions)) {
         for (const act of data.actions) {
           if (act.name === 'navigate_to_body' && act.args?.body_id) {
-            const target = UNIVERSE_DATA.find((b) => b.id === act.args.body_id);
+            const cleanId = String(act.args.body_id).trim().toLowerCase();
+            const target = UNIVERSE_DATA.find((b) => b.id.toLowerCase() === cleanId);
             if (target) {
+              setActiveTour(null);
               setActiveEvent('none');
               setSelectedTheory(null);
               handleSelect(target);
               executedTag = `ناوبری خودکار به: ${target.name}`;
             }
+          } else if (act.name === 'start_guided_tour' && Array.isArray(act.args?.stops) && act.args.stops.length > 0) {
+            setChatOpen(false);
+            setActiveTour({
+              title: act.args.tour_title || 'تور اکتشافی کیهان',
+              stops: act.args.stops,
+              currentIndex: 0
+            });
+            executedTag = `شروع تور: ${act.args.tour_title || 'تور فضایی'}`;
           } else if (act.name === 'trigger_cosmic_event' && act.args?.event_id) {
             const evId = act.args.event_id as ActiveEventType;
             if (evId === 'none') {
@@ -1841,7 +1992,7 @@ export default function App() {
             setCometTrigger((c) => c + 1);
             executedTag = 'ارسال شهاب‌سنگ رصدی';
           } else if (act.name === 'compare_celestial_bodies' && act.args?.body1_id && act.args?.body2_id) {
-            setComparePair([act.args.body1_id, act.args.body2_id]);
+            setComparePair([String(act.args.body1_id).toLowerCase(), String(act.args.body2_id).toLowerCase()]);
             setShowComparator(true);
             executedTag = `مقایسه مقیاس: ${act.args.body1_id} و ${act.args.body2_id}`;
           } else if (act.name === 'set_time_machine_year' && typeof act.args?.year === 'number') {
@@ -1858,7 +2009,7 @@ export default function App() {
           } else if (act.name === 'toggle_core_cutaway') {
             const state = Boolean(act.args?.enabled);
             if (act.args?.target_body_id) {
-              const target = UNIVERSE_DATA.find((b) => b.id === act.args.target_body_id);
+              const target = UNIVERSE_DATA.find((b) => b.id === String(act.args.target_body_id).toLowerCase());
               if (target) {
                 setActiveEvent('none');
                 setSelectedTheory(null);
@@ -1897,6 +2048,8 @@ export default function App() {
 
   const activeNavList =
     navCategory === 'solar' ? solarBodies : navCategory === 'moon' ? moonBodies : exoplanetBodies;
+
+  const currentTourStop = activeTour ? activeTour.stops[activeTour.currentIndex] : null;
 
   return (
     <div className="relative w-full h-[100dvh] bg-[#010308] text-white overflow-hidden select-none" dir="rtl">
@@ -1977,38 +2130,100 @@ export default function App() {
         </div>
       )}
 
-      {/* بنرهای اعلان رصدی */}
-      {(cometAlert || activeBookmarkNote) && (
-        <div className="fixed top-20 sm:top-32 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-md flex flex-col items-center gap-2 pointer-events-none">
+      {/* کنسول زنده تور فضایی خودکار (Guided Tour HUD) */}
+      {activeTour && currentTourStop && (
+        <div className="fixed top-20 sm:top-28 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-lg sci-fi-cut bg-slate-950/95 backdrop-blur-2xl border border-cyan-400/70 shadow-[0_0_35px_rgba(34,211,238,0.35)] p-3.5">
+          <div className="flex items-center justify-between gap-2 border-b border-cyan-500/25 pb-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Navigation className="w-4 h-4 text-cyan-400 animate-pulse shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[10px] font-mono text-cyan-300">
+                  GUIDED TOUR • ایستگاه {activeTour.currentIndex + 1} از {activeTour.stops.length}
+                </div>
+                <div className="text-xs font-bold text-white truncate">{activeTour.title}</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => {
+                  if (activeTour.currentIndex + 1 < activeTour.stops.length) {
+                    setActiveTour({ ...activeTour, currentIndex: activeTour.currentIndex + 1 });
+                  } else {
+                    setActiveTour(null);
+                    setCoreCutaway(false);
+                  }
+                }}
+                className="cosmic-btn px-2.5 py-1 text-[10px] font-bold rounded bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 flex items-center gap-1 cursor-pointer"
+              >
+                <span>بعدی</span>
+                <SkipForward className="w-3 h-3" />
+              </button>
+              <button
+                onClick={() => { setActiveTour(null); setCoreCutaway(false); }}
+                className="w-6 h-6 rounded-full bg-slate-900 border border-slate-700 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-slate-200 leading-5">
+            {currentTourStop.narration}
+          </p>
+        </div>
+      )}
+
+      {/* بنرهای اعلان رصدی همراه با دکمه ضربدر بستن سریع */}
+      {(cometAlert || activeBookmarkNote) && !activeTour && (
+        <div className="fixed top-20 sm:top-28 left-1/2 -translate-x-1/2 z-30 w-[90vw] max-w-sm flex flex-col items-center gap-2 pointer-events-none">
           {cometAlert && (
-            <button
-              onClick={() => handleOpenMeteorFromAlert(cometAlert)}
-              className={`pointer-events-auto text-right sci-fi-cut w-full px-3.5 py-2.5 backdrop-blur-xl border flex items-center justify-between gap-2 cursor-pointer transition-transform hover:scale-[1.02] ${
+            <div
+              className={`pointer-events-auto sci-fi-cut w-full px-3 py-2 backdrop-blur-xl border flex items-center justify-between gap-2 transition-all ${
                 cometAlert.rarity === 'legendary'
-                  ? 'bg-purple-950/95 border-purple-400 text-purple-100 shadow-[0_0_30px_rgba(192,132,252,0.75)]'
+                  ? 'bg-purple-950/95 border-purple-400 text-purple-100 shadow-[0_0_25px_rgba(192,132,252,0.65)]'
                   : cometAlert.rarity === 'rare'
-                  ? 'bg-amber-950/95 border-amber-400 text-amber-100 shadow-[0_0_25px_rgba(251,191,36,0.55)]'
-                  : 'bg-sky-950/95 border-sky-400 text-sky-100 shadow-[0_0_20px_rgba(56,189,248,0.45)]'
+                  ? 'bg-amber-950/95 border-amber-400 text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.45)]'
+                  : 'bg-sky-950/95 border-sky-400 text-sky-100 shadow-[0_0_18px_rgba(56,189,248,0.4)]'
               }`}
             >
-              <div className="flex items-center gap-2 min-w-0">
+              <button
+                onClick={() => handleOpenMeteorFromAlert(cometAlert)}
+                className="flex items-center gap-2 min-w-0 flex-1 text-right cursor-pointer"
+              >
                 <AlertTriangle className="w-4 h-4 shrink-0 animate-pulse" style={{ color: cometAlert.color }} />
-                <div className="text-[11px] sm:text-xs min-w-0">
+                <div className="text-[11px] min-w-0">
                   <div className="font-bold truncate">
-                    رصد جدید ({cometAlert.rarityLabel}): {cometAlert.name}
+                    رصد ({cometAlert.rarityLabel}): {cometAlert.name}
                   </div>
-                  <div className="text-[10px] opacity-85 mt-0.5">
-                    برای مشاهده جزئیات کامل در لاگ کلیک کنید ↖
+                  <div className="text-[10px] opacity-80 truncate">
+                    مشاهده در لاگ رصدی ↖
                   </div>
                 </div>
-              </div>
-              <BookOpen className="w-4 h-4 shrink-0 opacity-90" />
-            </button>
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCometAlert(null);
+                }}
+                aria-label="بستن اعلان"
+                className="w-6 h-6 rounded-full bg-black/30 hover:bg-black/50 border border-white/15 flex items-center justify-center shrink-0 cursor-pointer text-white/80 hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           )}
           {activeBookmarkNote && (
-            <div className="sci-fi-cut w-full px-3.5 py-2 bg-emerald-950/95 border border-emerald-400 text-emerald-100 shadow-[0_0_25px_rgba(16,185,129,0.4)] text-[11px] sm:text-xs flex items-center gap-2">
-              <History className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>{activeBookmarkNote}</span>
+            <div className="pointer-events-auto sci-fi-cut w-full px-3 py-2 bg-emerald-950/95 border border-emerald-400 text-emerald-100 shadow-[0_0_20px_rgba(16,185,129,0.35)] text-[11px] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <History className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span className="leading-4">{activeBookmarkNote}</span>
+              </div>
+              <button
+                onClick={() => setActiveBookmarkNote(null)}
+                aria-label="بستن پیام"
+                className="w-6 h-6 rounded-full bg-black/30 hover:bg-black/50 border border-white/15 flex items-center justify-center shrink-0 cursor-pointer text-white/80 hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
         </div>
@@ -2767,16 +2982,42 @@ export default function App() {
         </div>
       )}
 
-      {/* دکمه و پنجره دستیار ایجنتیک */}
+      {/* دکمه، حباب پیش‌دستانه و پنجره دستیار ایجنتیک */}
       <div
-        className={`fixed bottom-3 left-3 right-3 sm:right-auto sm:bottom-6 sm:left-6 z-40 flex justify-end sm:justify-start pointer-events-none transition-opacity duration-700 ${
+        className={`fixed bottom-3 left-3 right-3 sm:right-auto sm:bottom-6 sm:left-6 z-40 flex flex-col items-end sm:items-start gap-2 pointer-events-none transition-opacity duration-700 ${
           isEntering ? 'opacity-0' : 'opacity-100'
         }`}
       >
+        {/* حباب پیشنهاد هوشمند و پیش‌دستانه (Proactive Co-Pilot) */}
+        {!chatOpen && proactiveBubble && (
+          <div className="pointer-events-auto sci-fi-cut w-full sm:w-80 p-3 bg-slate-950/95 backdrop-blur-2xl border border-amber-400/70 shadow-[0_0_25px_rgba(251,191,36,0.3)] text-xs animate-fade-in">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-300">
+                <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+                <span>پیشنهاد خلبان هوشمند</span>
+              </div>
+              <button
+                onClick={() => setProactiveBubble(null)}
+                className="w-5 h-5 rounded-full bg-slate-900 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-200 leading-5">{proactiveBubble.text}</p>
+            <button
+              onClick={() => sendPromptToAgent(proactiveBubble.followUpPrompt)}
+              className="mt-2 w-full py-1 px-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-[10px] font-bold cursor-pointer transition-colors"
+            >
+              بله، اجرا و بررسی کن ↖
+            </button>
+          </div>
+        )}
+
         {!chatOpen ? (
           !(device.isMobile && (selected || selectedTheory || showTimeMachine)) && (
             <button
               onClick={() => {
+                setProactiveBubble(null);
                 if (device.isMobile) {
                   setSelected(null);
                   setSelectedTheory(null);
