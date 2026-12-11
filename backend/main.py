@@ -361,13 +361,14 @@ OPENAI_COMPATIBLE_TOOLS = [
 
 SYSTEM_INSTRUCTION = """
 تو «خلبان هوشمند کیهان» (AI Astro-Agent) در یک آزمایشگاه سه‌بعدی اخترفیزیک هستی و به زبان فارسی روان، دقیق و علمی صحبت می‌کنی.
+تو دسترسی کامل به سیستم ناوبری سفینه و دوربین سه‌بعدی داری و هرگز نباید بگویی «امکان جابه‌جایی دوربین ندارم».
 
 قوانین حیاتی اجرای ابزارها (حتماً اجرا کن):
 1. به محض اینکه کاربر نام یک سیاره، قمر، ستاره، کهکشان یا ایستراگ (مثل ویجر، کره دایسون، کرمچاله) را آورد یا خواست ببیند/برود، حتماً تابع `navigate_to_body` را با شناسه دقیق انگلیسی صدا بزن!
-2. اگر کاربر درخواست «تور فضایی»، «گشت‌وگذار»، «معرفی چند جرم پشت سر هم» یا «سفر موضوعی» (مثل تور قمرهای یخی، تور سیارات سنگی، تور عجایب کیهان) کرد، حتماً تابع `start_guided_tour` را با ۳ تا ۴ ایستگاه جذاب صدا بزن!
+2. اگر کاربر درخواست «تور فضایی»، «گشت‌وگذار»، «معرفی چند جرم پشت سر هم» یا «سفر موضوعی» (مثل تور قمرهای یخی، تور سیارات گرم‌تر یا داغ‌تر، تور شگفتی‌های کیهان) کرد، حتماً تابع `start_guided_tour` را با ۳ تا ۴ ایستگاه جذاب صدا بزن!
 3. اگر کاربر خواست ساختار درونی یا هسته جرمی را ببیند، `toggle_core_cutaway` را اجرا کن.
 4. اگر کاربر درباره مهبانگ (bigbang)، جهش بزرگ (bigbounce)، مولتی‌ورس (multiverse)، امواج گرانشی (gravwaves)، تابش هاوکینگ (hawking)، ابرنواختر (supernova)، سیاه‌چاله (blackhole)، تپ‌اختر (pulsar)، اختروش (quasar) یا واپاشی خلاء (vacuum) پرسید، `trigger_cosmic_event` را اجرا کن.
-5. اگر پیام به صورت [PROACTIVE_SENSOR] ارسال شده بود، یعنی حسگرهای سفینه یک رویداد رصدی را تشخیص داده‌اند؛ یک پیام بسیار کوتاه (حداکثر ۲ جمله)، صمیمی و کنجکاوکننده بنویس و یک پیشنهاد عملی به کاربر بده (مثلاً پیشنهاد اسکن هسته یا شبیه‌سازی مرتبط).
+5. اگر پیام به صورت [PROACTIVE_SENSOR] ارسال شده بود، یعنی حسگرهای سفینه یک رویداد رصدی را تشخیص داده‌اند؛ یک پیام بسیار کوتاه (حداکثر ۲ جمله)، صمیمی و کنجکاوکننده بنویس و یک پیشنهاد عملی به کاربر بده.
 """
 
 
@@ -387,7 +388,7 @@ class AgentRequest(BaseModel):
 
 
 def normalize_actions(raw_actions: List[Dict[str, Any]], user_message: str, is_proactive: bool) -> List[Dict[str, Any]]:
-    """استانداردسازی خروجی ابزارها و تضمین ناوبری حتی در صورت خطای مدل"""
+    """استانداردسازی خروجی ابزارها و تضمین اجرای تور و ناوبری حتی در صورت خطای مدل"""
     normalized: List[Dict[str, Any]] = []
     has_nav_or_tour = False
 
@@ -422,24 +423,52 @@ def normalize_actions(raw_actions: List[Dict[str, Any]], user_message: str, is_p
         else:
             normalized.append({"name": name, "args": args})
 
-    # مکانیزم پشتیبان: اگر کاربر در پیامش اسم سیاره‌ای را آورده بود ولی مدل تابع ناوبری را صدا نزده بود
+    # مکانیزم پشتیبان ضدخطا: اولویت اول با تور، اولویت دوم با ناوبری تکی
     if not has_nav_or_tour and not is_proactive:
         msg_lower = user_message.lower()
         tour_keywords = ["تور", "گردش", "بچرخون", "چند تا", "لیست", "tour"]
-        if any(tk in msg_lower for tk in tour_keywords) and not any(k in user_message for k in PERSIAN_BODY_MAP):
-            # تور پیش‌فرض هوشمند در صورت درخواست کلی تور
-            normalized.append({
-                "name": "start_guided_tour",
-                "args": {
-                    "tour_title": "تور شگفتی‌های منظومه شمسی",
-                    "stops": [
-                        {"body_id": "saturn", "narration": "زحل، نگین منظومه شمسی با حلقه‌های یخی باشکوه و بیش از ۱۴0 قمر شناخته شده.", "scan_core": False},
-                        {"body_id": "europa", "narration": "اروپا، قمر یخی مشتری که زیر پوسته آن اقیانوسی عظیم از آب مایع پنهان شده است.", "scan_core": True},
-                        {"body_id": "mars", "narration": "مریخ، سیاره سرخ با بلندترین آتشفشان منظومه شمسی یعنی کوه المپوس.", "scan_core": False},
-                        {"body_id": "trappist1e", "narration": "تراپیست-1e، یکی از امیدبخش‌ترین سیارات فراخورشیدی هم‌اندازه زمین در کمربند حیات.", "scan_core": False}
-                    ]
-                }
-            })
+        hot_keywords = ["گرم", "داغ", "حرارت", "سوزان", "hot"]
+        icy_keywords = ["یخ", "اقیانوس", "حیات", "زیست", "قمر", "ice", "ocean"]
+
+        if any(tk in msg_lower for tk in tour_keywords):
+            if any(hk in msg_lower for hk in hot_keywords):
+                normalized.append({
+                    "name": "start_guided_tour",
+                    "args": {
+                        "tour_title": "تور داغ‌ترین اجرام و سیارات کیهان",
+                        "stops": [
+                            {"body_id": "wasp12b", "narration": "WASP-12b، یک مشتری داغ فراخورشیدی که به قدری به ستاره‌اش نزدیک است که اتمسفرش در دمای ۲۵۰۰ درجه در حال تبخیر است.", "scan_core": False},
+                            {"body_id": "cancri55", "narration": "55 Cancri e، ابرزمین سوزانی با دمای سطحی بیش از ۲۴۰۰ درجه سانتی‌گراد و اقیانوس‌هایی از گدازه.", "scan_core": True},
+                            {"body_id": "venus", "narration": "زهره، داغ‌ترین سیاره منظومه شمسی با دمای ۴۶۵ درجه سانتی‌گراد به دلیل اثر گلخانه‌ای شدید.", "scan_core": False},
+                            {"body_id": "sun", "narration": "خورشید، کوره هسته‌ای منظومه شمسی با دمای سطحی ۵۵۰۰ درجه و هسته ۱۵ میلیون درجه‌ای.", "scan_core": True}
+                        ]
+                    }
+                })
+            elif any(ik in msg_lower for ik in icy_keywords):
+                normalized.append({
+                    "name": "start_guided_tour",
+                    "args": {
+                        "tour_title": "تور قمرهای یخی و اقیانوسی",
+                        "stops": [
+                            {"body_id": "europa", "narration": "اروپا، قمر یخی مشتری که زیر پوسته آن اقیانوسی عظیم از آب مایع پنهان شده است.", "scan_core": True},
+                            {"body_id": "enceladus", "narration": "انسلادوس، قمر درخشان زحل با آب‌فشان‌های یخی که مولکول‌های آلی به فضا پرتاب می‌کنند.", "scan_core": False},
+                            {"body_id": "titan", "narration": "تایتان، بزرگ‌ترین قمر زحل با دریاچه‌های متان مایع و اتمسفر غلیظ نیتروژنی.", "scan_core": False}
+                        ]
+                    }
+                })
+            else:
+                normalized.append({
+                    "name": "start_guided_tour",
+                    "args": {
+                        "tour_title": "تور شگفتی‌های منظومه شمسی",
+                        "stops": [
+                            {"body_id": "saturn", "narration": "زحل، نگین منظومه شمسی با حلقه‌های یخی باشکوه و بیش از ۱۴۰ قمر شناخته شده.", "scan_core": False},
+                            {"body_id": "europa", "narration": "اروپا، قمر یخی مشتری که زیر پوسته آن اقیانوسی عظیم از آب مایع پنهان شده است.", "scan_core": True},
+                            {"body_id": "mars", "narration": "مریخ، سیاره سرخ با بلندترین آتشفشان منظومه شمسی یعنی کوه المپوس.", "scan_core": False},
+                            {"body_id": "trappist1e", "narration": "تراپیست-1e، یکی از امیدبخش‌ترین سیارات فراخورشیدی هم‌اندازه زمین در کمربند حیات.", "scan_core": False}
+                        ]
+                    }
+                })
         else:
             for fa_name, en_id in PERSIAN_BODY_MAP.items():
                 if fa_name in user_message or en_id in msg_lower:
